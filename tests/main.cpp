@@ -1,0 +1,50 @@
+#include "Tests.h"
+
+void Test::Check(bool condition, const char* expression, const char* file, int line) {
+    if (!condition) {
+        throw std::runtime_error(std::string(file) + ':' + std::to_string(line) +
+                                 " — " + expression);
+    }
+}
+
+Test::IntTree Test::MakeTree(std::initializer_list<IntTree::ParentPair> pairs) {
+    return IntTree::FromPairs(MakeArray<IntTree::ParentPair>(pairs));
+}
+
+void Test::CheckKeys(const IntTree& tree, std::initializer_list<int> expected,
+                     TraversalOrder order) {
+    auto enumerator = tree.GetEnumerator(order);
+    for (int key : expected) {
+        CHECK(enumerator->MoveNext());
+        CHECK(enumerator->GetCurrent().key == key);
+    }
+    CHECK(!enumerator->MoveNext());
+}
+
+void Test::Runner::Run(const char* name, void (*test)()) {
+    try {
+        test();
+        ++passed_;
+        std::cout << "OK  " << name << '\n';
+    } catch (const std::exception& error) {
+        ++failed_;
+        std::cerr << "FAIL  " << name << ": " << error.what() << '\n';
+    } catch (...) {
+        ++failed_;
+        std::cerr << "FAIL  " << name << ": неизвестное исключение\n";
+    }
+}
+
+int Test::Runner::Report() const {
+    std::cout << "Пройдено: " << passed_ << ", ошибок: " << failed_ << '\n';
+    return failed_ == 0 ? 0 : 1;
+}
+
+int main() {
+    Test::Runner runner;
+    RunBasicTests(runner);
+    RunOperationTests(runner);
+    RunImportTests(runner);
+    RunSetTests(runner);
+    return runner.Report();
+}

@@ -1,0 +1,9 @@
+n,seed,insert_ms,search_ms,remove_ms,height,compiler,flags
+10000,42,1.018417,0.590500,1.052041,16,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+50000,42,6.981958,3.590875,5.805875,19,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+100000,42,14.197333,9.844125,14.884791,20,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+500000,42,133.483625,98.728958,132.924166,22,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+1000000,42,391.751333,305.308792,360.518000,24,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+5000000,42,4363.464416,3600.518209,4534.572583,26,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+10000000,42,10357.755042,8502.778875,9763.054666,28,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"
+100000000,42,170734.983292,140680.583417,172817.390542,32,"Apple LLVM 17.0.0 (clang-1700.6.4.2)","-std=c++17 -Wall -Wextra -Wpedantic -g -O3 -DNDEBUG"

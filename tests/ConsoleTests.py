@@ -1,0 +1,129 @@
+import subprocess
+import sys
+import unittest
+
+
+BINARY = sys.argv.pop(1)
+
+
+def run_console(*lines):
+    result = subprocess.run(
+        [BINARY],
+        input="\n".join(lines) + "\n",
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        check=True,
+        timeout=10,
+    )
+    if result.stderr:
+        raise AssertionError(result.stderr)
+    return result.stdout
+
+
+class ConsoleTests(unittest.TestCase):
+    def test_horizontal_tree_diagram(self):
+        output = run_console("16", "1", "1 3 4 2 5", "16", "0")
+        self.assertIn("Дерево:\nПустое дерево\n", output)
+        self.assertIn(
+            "Дерево:\n"
+            "                +-- 5=5\n"
+            "      +-- 4=4 --+\n"
+            "3=3 --+\n"
+            "      |         +-- 2=2\n"
+            "      +-- 1=1 --+\n",
+            output,
+        )
+
+    def test_import_extract_and_reject(self):
+        output = run_console(
+            "4", "6=60:4 12=120:8 8=80:- 4=40:8",
+            "8", "4",
+            "9", "6:4 4:-",
+            "9", "4:6 6:-",
+            "4", "8:- 4:8 2:4",
+            "6", "ЛКП",
+            "0",
+        )
+        for message in (
+            "Поддерево: 4=40 6=60",
+            "Поддерево найдено",
+            "Поддерево не найдено",
+            "Ошибка: Нарушен AVL-баланс",
+            "Обход: 4=40 6=60 8=80 12=120",
+        ):
+            self.assertIn(message, output)
+
+    def test_edit_and_transform(self):
+        output = run_console(
+            "1", "8=80 4=40 12=120 6=60 6=999",
+            "2", "6",
+            "2", "9",
+            "3", "8",
+            "10", "11", "60", "12",
+            "13", "6:- 4:6 12:6",
+            "14", "16",
+            "0",
+        )
+        for message in (
+            "Добавлено: 4, дубликатов: 1",
+            "Найдено значение: 60", "Не найден", "Удалён",
+            "Map: 4=-40 6=-60 12=-120",
+            "Where: 6=60 12=120", "Сумма: 220",
+            "Ключи совпадают", "Слияние: 4=40 6=60 12=120",
+            "Дерево:\nПустое дерево", "Узлов: 0, высота: 0",
+        ):
+            self.assertIn(message, output)
+
+    def test_generation_and_bad_manual_input(self):
+        output = run_console(
+            "5", "6", "-3", "2", "42",
+            "6", "ЛКП",
+            "1", "99 ошибки",
+            "2", "99",
+            "5", "7", "-3", "2", "42",
+            "5", "1", "-3", "2", "-1",
+            "6", "ЛКП",
+            "0",
+        )
+        self.assertEqual(output.count("Обход: -3=-3 -2=-2 -1=-1 0=0 1=1 2=2"), 2)
+        self.assertIn("Не найден", output)
+        self.assertEqual(output.count("Ошибка:"), 3)
+
+    def test_repeatable_generation_and_end_of_input(self):
+        lines = ("5", "10", "-1000000", "1000000", "99", "6", "", "4")
+        first = run_console(*lines)
+        self.assertEqual(first, run_console(*lines))
+        self.assertIn("Узлов: 10", first)
+        self.assertNotIn("Ошибка:", first)
+
+    def test_bad_pair_and_traversal_leave_tree_intact(self):
+        output = run_console(
+            "4", "-2=20:- -3=30:-2",
+            "4", "1:- 2",
+            "6", "ККП",
+            "6", "КЛ",
+            "6", "КЛПП",
+            "6", "КЛП",
+            "0",
+        )
+        self.assertEqual(output.count("Ошибка:"), 4)
+        self.assertIn("Обход: -2=20 -3=30", output)
+
+    def test_set_operations(self):
+        output = run_console("7", "4 2 4 1", "5 2 4", "7", "", "2", "0")
+        for message in (
+            "Объединение: 1 2 4 5",
+            "Пересечение: 2 4",
+            "Разность A и B: 1",
+            "Разность B и A: 5",
+            "A и B равны: нет",
+            "Пересечение: пусто",
+            "A входит в B: да",
+            "B входит в A: нет",
+        ):
+            self.assertIn(message, output)
+
+
+if __name__ == "__main__":
+    unittest.main()
