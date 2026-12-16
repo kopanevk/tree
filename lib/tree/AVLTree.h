@@ -3,9 +3,9 @@
 #include "../containers/DynamicArray.h"
 #include "../interfaces/ICollection.h"
 #include "../interfaces/IEnumerable.h"
-#include "AVLNode.hpp"
 #include "Traversal.h"
 #include "TreeEnumerator.h"
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -28,9 +28,15 @@ public:
     };
 
 private:
-    using Node = AVLNode<Entry>;
-    using NodePtr = std::unique_ptr<Node>;
+    struct Node {
+        Entry data;
+        int height = 1;
+        std::unique_ptr<Node> left{};
+        std::unique_ptr<Node> right{};
+        std::size_t size = 1;
+    };
 
+    using NodePtr = std::unique_ptr<Node>;
     using Enumerator = TreeEnumerator<Entry, Node>;
 
     struct ImportLinks {
