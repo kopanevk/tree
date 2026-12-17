@@ -13,8 +13,13 @@ namespace Test {
     using IntTree = AVLTree<int, int>;
 
     IntTree MakeTree(std::initializer_list<IntTree::ParentPair> pairs);
-    void CheckKeys(const IntTree& tree, std::initializer_list<int> expected,
-                   TraversalOrder order = TraversalOrder::LKP);
+    void CheckKeys(const IntTree& tree, std::initializer_list<int> expected);
+
+    struct KeyAtDepth {
+        int key;
+        int depth;
+    };
+    void CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> expected);
 
     template <class T>
     DynamicArray<T> MakeArray(std::initializer_list<T> items);

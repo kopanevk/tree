@@ -7,18 +7,18 @@ namespace {
     using Test::CheckKeys;
     using Test::MakeTree;
 
-    void SixOrders() {
-        auto tree = MakeTree({{{8, 8}, std::nullopt}, {{4, 4}, 8}, {{12, 12}, 8}, {{6, 6}, 4}});
-        CheckKeys(tree, {8, 4, 6, 12}, TraversalOrder::KLP);
-        CheckKeys(tree, {8, 12, 4, 6}, TraversalOrder::KPL);
-        CheckKeys(tree, {6, 4, 12, 8}, TraversalOrder::LPK);
-        CheckKeys(tree, {4, 6, 8, 12}, TraversalOrder::LKP);
-        CheckKeys(tree, {12, 6, 4, 8}, TraversalOrder::PLK);
-        CheckKeys(tree, {12, 8, 6, 4}, TraversalOrder::PKL);
-
-        CheckKeys(tree, {12, 8, 6, 4}, {TreePart::Right, TreePart::Root, TreePart::Left});
-        THROWS(std::invalid_argument, (TraversalOrder{TreePart::Root, TreePart::Right,
-                                                      static_cast<TreePart>(-1)}));
+    void InOrderTraversal() {
+        auto tree = MakeTree({{{8, 80}, std::nullopt}, {{4, 40}, 8}, {{12, 120}, 8},
+                              {{6, 60}, 4}, {{10, 100}, 12}});
+        CheckKeys(tree, {4, 6, 8, 10, 12});
+        std::string keys;
+        tree.ForEach([&](const Tree::Entry& item) {
+            keys += std::to_string(item.key) + " ";
+            CHECK(item.value == item.key * 10);
+        });
+        CHECK(keys == "4 6 8 10 12 ");
+        Tree empty;
+        empty.ForEach([](const Tree::Entry&) { CHECK(false); });
     }
 
     void InterfacesAndEnumerator() {
@@ -81,7 +81,7 @@ namespace {
     void SubtreeShapeAndIndependence() {
         auto tree = MakeTree({{{8, 8}, std::nullopt}, {{4, 4}, 8}, {{12, 12}, 8}, {{6, 6}, 4}});
         auto branch = tree.GetSubtree(4);
-        CheckKeys(branch, {4, 6}, TraversalOrder::KLP);
+        Test::CheckShape(branch, {{4, 0}, {6, 1}});
         CHECK(tree.ContainsSubtree(branch));
         CHECK(tree.ContainsSubtree(tree) && tree.ContainsSubtree(Tree()));
         CHECK(!Tree().ContainsSubtree(tree));
@@ -153,7 +153,7 @@ namespace {
 }
 
 void RunOperationTests(Test::Runner& runner) {
-    runner.Run("Шесть обходов", SixOrders);
+    runner.Run("Обход ЛКП", InOrderTraversal);
     runner.Run("Интерфейсы коллекции и перечислителя", InterfacesAndEnumerator);
     runner.Run("Map, Where и Reduce", FunctionalOperations);
     runner.Run("Форма и независимость поддерева", SubtreeShapeAndIndependence);

@@ -20,38 +20,29 @@ void WriteTreeDiagram(std::ostream& output, const AVLTree<int, int>& tree) {
         int left = -1;
         int right = -1;
     };
-    struct Frame {
-        int row = -1;
-        int right = -1;
-    };
 
     int height = tree.GetHeight();
     DynamicArray<Row> rows(static_cast<int>(tree.GetCount()));
-    DynamicArray<Frame> path(height + 1);
     DynamicArray<std::size_t> widths(height);
-    int depth = 0;
-    int nextRow = 0;
+    DynamicArray<int> path(height);
+    int count = 0;
 
-    // ПКЛ размещает правую ветвь выше родителя, а левую — ниже.
-    tree.Visit(TraversalOrder::PKL, [&](const KeyValue<int, int>& entry) {
-        Row& row = rows[nextRow];
+    // Заполняем строки снизу вверх, чтобы большие ключи оказались выше.
+    int nextRow = rows.GetSize();
+    tree.ForEach([&](const KeyValue<int, int>& entry, int depth) {
+        int index = --nextRow;
+        Row& row = rows[index];
         row.label = std::to_string(entry.key) + '=' + std::to_string(entry.value);
         row.depth = depth;
-        row.right = path[depth].right;
-        path[depth].row = nextRow++;
         if (widths[depth] < row.label.size())
             widths[depth] = row.label.size();
-    }, [&](TreePart part) {
-        if (part != TreePart::Root)
-            path[++depth] = Frame{};
-    }, [&](TreePart part) {
-        if (part == TreePart::Root)
-            return;
-        int child = path[depth--].row;
-        if (part == TreePart::Right)
-            path[depth].right = child;
-        else
-            rows[path[depth].row].left = child;
+
+        // При подъёме снимаем завершённую левую ветвь до её корня.
+        while (count > 0 && rows[path[count - 1]].depth > depth)
+            row.left = path[--count];
+        if (count > 0)
+            rows[path[count - 1]].right = index;
+        path[count++] = index;
     });
 
     DynamicArray<std::size_t> columns(height);

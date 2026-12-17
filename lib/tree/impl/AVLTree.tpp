@@ -1,4 +1,5 @@
 #include <stdexcept>
+#include <type_traits>
 
 template <class K, class V>
 AVLTree<K, V>::AVLTree(const AVLTree& other)
@@ -202,15 +203,64 @@ const typename AVLTree<K, V>::Entry& AVLTree<K, V>::Get(std::size_t index) const
     }
 }
 
+// Обход ЛКП: левое поддерево, корень, правое поддерево.
+
 template <class K, class V>
-auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<Entry>> {
-    return GetEnumerator(TraversalOrder::LKP);
+AVLTree<K, V>::TreeEnumerator::TreeEnumerator(const Node* root)
+    : root_(root), stack_(Height(root)) {
+    Reset();
 }
 
 template <class K, class V>
-auto AVLTree<K, V>::GetEnumerator(TraversalOrder order) const
-    -> std::unique_ptr<IEnumerator<Entry>> {
-    return std::make_unique<Enumerator>(root_.get(), order);
+void AVLTree<K, V>::TreeEnumerator::PushLeft(const Node* node, int depth) {
+    while (node != nullptr) {
+        stack_[count_++] = {node, depth};
+        node = node->left.get();
+        ++depth;
+    }
+}
+
+template <class K, class V>
+bool AVLTree<K, V>::TreeEnumerator::MoveNext() {
+    if (count_ == 0) {
+        current_ = {};
+        return false;
+    }
+
+    current_ = stack_[--count_];
+    PushLeft(current_.node->right.get(), current_.depth + 1);
+    return true;
+}
+
+template <class K, class V>
+auto AVLTree<K, V>::TreeEnumerator::GetCurrent() const -> const Entry& {
+    if (current_.node == nullptr)
+        throw std::out_of_range("Перечислитель вне диапазона");
+    return current_.node->data;
+}
+
+template <class K, class V>
+void AVLTree<K, V>::TreeEnumerator::Reset() {
+    current_ = {};
+    count_ = 0;
+    PushLeft(root_, 0);
+}
+
+template <class K, class V>
+auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<Entry>> {
+    return std::make_unique<TreeEnumerator>(root_.get());
+}
+
+template <class K, class V>
+template <class Function>
+void AVLTree<K, V>::ForEach(Function function) const {
+    TreeEnumerator iterator(root_.get());
+    while (iterator.MoveNext()) {
+        if constexpr (std::is_invocable_v<Function&, const Entry&>)
+            function(iterator.GetCurrent());
+        else
+            function(iterator.GetCurrent(), iterator.GetDepth());
+    }
 }
 
 template <class K, class V>
@@ -281,14 +331,6 @@ bool AVLTree<K, V>::CheckInvariants() const {
 
 template <class K, class V>
 template <class Function>
-void AVLTree<K, V>::ForEach(Function function) const {
-    Enumerator iterator(root_.get(), TraversalOrder::LKP);
-    while (iterator.MoveNext())
-        function(iterator.GetCurrent());
-}
-
-template <class K, class V>
-template <class Function>
 AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
     AVLTree result;
     ForEach([&](const Entry& item) { result.Insert(function(item)); });
@@ -320,8 +362,8 @@ bool AVLTree<K, V>::operator==(const AVLTree& other) const {
     if (GetCount() != other.GetCount())
         return false;
 
-    Enumerator left(root_.get(), TraversalOrder::LKP);
-    Enumerator right(other.root_.get(), TraversalOrder::LKP);
+    TreeEnumerator left(root_.get());
+    TreeEnumerator right(other.root_.get());
     while (left.MoveNext() && right.MoveNext()) {
         if (!SameKey(left.GetCurrent().key, right.GetCurrent().key))
             return false;
@@ -339,32 +381,6 @@ AVLTree<K, V> AVLTree<K, V>::operator+(const AVLTree& other) const {
     AVLTree result(*this);
     other.ForEach([&](const Entry& item) { result.Insert(item); });
     return result;
-}
-
-template <class K, class V>
-template <class Action, class OpenBranch, class CloseBranch>
-void AVLTree<K, V>::Visit(TraversalOrder order, Action action, OpenBranch open,
-                         CloseBranch close) const {
-    VisitNode(root_.get(), order, action, open, close);
-}
-
-template <class K, class V>
-template <class Action, class OpenBranch, class CloseBranch>
-void AVLTree<K, V>::VisitNode(const Node* node, TraversalOrder order,
-                             Action& action, OpenBranch& open, CloseBranch& close) {
-    if (node == nullptr)
-        return;
-    for (int i = 0; i < TraversalOrder::PartCount; ++i) {
-        TreePart part = order[i];
-        open(part);
-        if (part == TreePart::Root) {
-            action(node->data);
-        } else {
-            const Node* child = part == TreePart::Left ? node->left.get() : node->right.get();
-            VisitNode(child, order, action, open, close);
-        }
-        close(part);
-    }
 }
 
 // Построение дерева по связям «узел–родитель».

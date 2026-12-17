@@ -11,14 +11,23 @@ Test::IntTree Test::MakeTree(std::initializer_list<IntTree::ParentPair> pairs) {
     return IntTree::FromPairs(MakeArray<IntTree::ParentPair>(pairs));
 }
 
-void Test::CheckKeys(const IntTree& tree, std::initializer_list<int> expected,
-                     TraversalOrder order) {
-    auto enumerator = tree.GetEnumerator(order);
+void Test::CheckKeys(const IntTree& tree, std::initializer_list<int> expected) {
+    auto enumerator = tree.GetEnumerator();
     for (int key : expected) {
         CHECK(enumerator->MoveNext());
         CHECK(enumerator->GetCurrent().key == key);
     }
     CHECK(!enumerator->MoveNext());
+}
+
+void Test::CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> expected) {
+    auto item = expected.begin();
+    tree.ForEach([&](const IntTree::Entry& entry, int depth) {
+        CHECK(item != expected.end());
+        CHECK(entry.key == item->key && depth == item->depth);
+        ++item;
+    });
+    CHECK(item == expected.end());
 }
 
 void Test::Runner::Run(const char* name, void (*test)()) {

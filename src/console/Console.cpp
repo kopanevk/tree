@@ -92,28 +92,6 @@ namespace {
         return items;
     }
 
-    TreePart ReadTreePart(std::string_view& text) {
-        auto name = text.substr(0, std::string_view("К").size());
-        TreePart part;
-        if (name == "К")
-            part = TreePart::Root;
-        else if (name == "Л")
-            part = TreePart::Left;
-        else if (name == "П")
-            part = TreePart::Right;
-        else
-            throw std::invalid_argument("Ожидалась часть К, Л или П");
-        text.remove_prefix(name.size());
-        return part;
-    }
-
-    TraversalOrder ReadTraversalOrder(std::string_view text) {
-        TraversalOrder order{ReadTreePart(text), ReadTreePart(text), ReadTreePart(text)};
-        if (!text.empty())
-            throw std::invalid_argument("Лишние символы в порядке обхода");
-        return order;
-    }
-
     class Console {
     private:
         std::istream& input_;
@@ -129,9 +107,7 @@ namespace {
         void InsertValues();
         void FindValue();
         void Generate();
-        void PrintTraversal();
         void PrintEntries(const char* label, const Tree& tree,
-                          TraversalOrder order = TraversalOrder::LKP,
                           std::size_t limit = std::numeric_limits<std::size_t>::max());
         void PrintSet(const char* label, const IntSet& values);
         void PrintSetOperations();
@@ -172,7 +148,7 @@ namespace {
     void Console::PrintMenu() {
         output_ << "\nAVL-дерево поиска\n"
                    " 1  Вставить записи      2  Найти по ключу       3  Удалить по ключу\n"
-                   " 4  Импортировать пары   5  Сгенерировать числа  6  Показать обход\n"
+                   " 4  Импортировать пары   5  Сгенерировать числа  6  Обход ЛКП\n"
                    " 7  Операции множеств    8  Извлечь ветвь        9  Проверить вхождение ветви\n"
                    "10  Map (знак значения) 11  Where (порог)       12  Reduce (сумма значений)\n"
                    "13  Сравнить и слить    14  Очистить           15  Показать меню\n"
@@ -241,21 +217,13 @@ namespace {
         output_ << "Дерево сгенерировано. Начальное значение: " << seed << '\n';
     }
 
-    void Console::PrintTraversal() {
-        std::string line = ReadLine("Порядок КЛП, КПЛ, ЛПК, ЛКП, ПЛК, ПКЛ [ЛКП]> ");
-        auto text = Trim(line);
-        auto order = text.empty() ? TraversalOrder::LKP : ReadTraversalOrder(text);
-        PrintEntries("Обход", tree_, order, PreviewCount);
-    }
-
-    void Console::PrintEntries(const char* label, const Tree& tree, TraversalOrder order,
-                               std::size_t limit) {
+    void Console::PrintEntries(const char* label, const Tree& tree, std::size_t limit) {
         output_ << label << ':';
         if (tree.GetCount() == 0) {
             output_ << " пусто\n";
             return;
         }
-        auto enumerator = tree.GetEnumerator(order);
+        auto enumerator = tree.GetEnumerator();
         std::size_t index = 0;
         while (index < limit && enumerator->MoveNext()) {
             const auto& entry = enumerator->GetCurrent();
@@ -332,7 +300,7 @@ namespace {
                 output_ << "Дерево импортировано\n";
                 break;
             case 5: Generate(); break;
-            case 6: PrintTraversal(); break;
+            case 6: PrintEntries("Обход", tree_, PreviewCount); break;
             case 7: PrintSetOperations(); break;
             case 8: ExtractSubtree(); break;
             case 9:

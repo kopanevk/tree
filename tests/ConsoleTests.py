@@ -35,6 +35,21 @@ class ConsoleTests(unittest.TestCase):
             output,
         )
 
+    def test_diagram_with_nested_branches(self):
+        output = run_console("1", "8 4 12 2 6 10 14 3", "16", "0")
+        self.assertIn(
+            "Дерево:\n"
+            "                  +-- 14=14\n"
+            "      +-- 12=12 --+\n"
+            "      |           +-- 10=10\n"
+            "8=8 --+\n"
+            "      |           +-- 6=6\n"
+            "      +-- 4=4 ----+\n"
+            "                  |           +-- 3=3\n"
+            "                  +-- 2=2 ----+\n",
+            output,
+        )
+
     def test_import_extract_and_reject(self):
         output = run_console(
             "4", "6=60:4 12=120:8 8=80:- 4=40:8",
@@ -42,7 +57,7 @@ class ConsoleTests(unittest.TestCase):
             "9", "6:4 4:-",
             "9", "4:6 6:-",
             "4", "8:- 4:8 2:4",
-            "6", "ЛКП",
+            "6",
             "0",
         )
         for message in (
@@ -78,12 +93,12 @@ class ConsoleTests(unittest.TestCase):
     def test_generation_and_bad_manual_input(self):
         output = run_console(
             "5", "6", "-3", "2", "42",
-            "6", "ЛКП",
+            "6",
             "1", "99 ошибки",
             "2", "99",
             "5", "7", "-3", "2", "42",
             "5", "1", "-3", "2", "-1",
-            "6", "ЛКП",
+            "6",
             "0",
         )
         self.assertEqual(output.count("Обход: -3=-3 -2=-2 -1=-1 0=0 1=1 2=2"), 2)
@@ -91,24 +106,16 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(output.count("Ошибка:"), 3)
 
     def test_repeatable_generation_and_end_of_input(self):
-        lines = ("5", "10", "-1000000", "1000000", "99", "6", "", "4")
+        lines = ("5", "10", "-1000000", "1000000", "99", "6", "4")
         first = run_console(*lines)
         self.assertEqual(first, run_console(*lines))
         self.assertIn("Узлов: 10", first)
         self.assertNotIn("Ошибка:", first)
 
-    def test_bad_pair_and_traversal_leave_tree_intact(self):
-        output = run_console(
-            "4", "-2=20:- -3=30:-2",
-            "4", "1:- 2",
-            "6", "ККП",
-            "6", "КЛ",
-            "6", "КЛПП",
-            "6", "КЛП",
-            "0",
-        )
-        self.assertEqual(output.count("Ошибка:"), 4)
-        self.assertIn("Обход: -2=20 -3=30", output)
+    def test_bad_pair_preserves_tree_and_traversal_needs_no_input(self):
+        output = run_console("4", "-2=20:- -3=30:-2", "4", "1:- 2", "6", "6", "0")
+        self.assertEqual(output.count("Ошибка:"), 1)
+        self.assertEqual(output.count("Обход: -3=30 -2=20"), 2)
 
     def test_set_operations(self):
         output = run_console("7", "4 2 4 1", "5 2 4", "7", "", "2", "0")

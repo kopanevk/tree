@@ -3,13 +3,13 @@
 namespace {
     using Tree = Test::IntTree;
     using Pair = Tree::ParentPair;
-    using Test::CheckKeys;
+    using Test::CheckShape;
     using Test::MakeTree;
 
     void ReadUnorderedPairs() {
         auto tree = MakeTree({{{6, 60}, 4}, {{12, 120}, 8}, {{4, 40}, 8}, {{8, 80}, std::nullopt}});
         CHECK(tree.CheckInvariants() && tree.GetHeight() == 3 && tree.GetCount() == 4);
-        CheckKeys(tree, {8, 4, 6, 12}, TraversalOrder::KLP);
+        CheckShape(tree, {{4, 1}, {6, 2}, {8, 0}, {12, 1}});
         CHECK(MakeTree({}).GetCount() == 0);
         auto single = MakeTree({{{-1, -1}, std::nullopt}});
         CHECK(single.Get(0).key == -1 && single.GetHeight() == 1);
@@ -21,7 +21,7 @@ namespace {
         });
         auto tree = Tree::FromPairs(pairs);
         CHECK(tree.CheckInvariants());
-        CheckKeys(tree, {8, 4, 6, 12}, TraversalOrder::KLP);
+        CheckShape(tree, {{4, 1}, {6, 2}, {8, 0}, {12, 1}});
         pairs[0].entry.value = 600;
         CHECK(*tree.Find(6) == 60);
     }

@@ -3,8 +3,7 @@
 #include "../containers/DynamicArray.h"
 #include "../interfaces/ICollection.h"
 #include "../interfaces/IEnumerable.h"
-#include "Traversal.h"
-#include "TreeEnumerator.h"
+#include "../interfaces/IEnumerator.h"
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -22,11 +21,6 @@ class AVLTree : public ICollection<KeyValue<K, V>, K>,
 public:
     using Entry = KeyValue<K, V>;
 
-    struct ParentPair {
-        Entry entry{};
-        std::optional<K> parentKey;
-    };
-
 private:
     struct Node {
         Entry data;
@@ -37,14 +31,6 @@ private:
     };
 
     using NodePtr = std::unique_ptr<Node>;
-    using Enumerator = TreeEnumerator<Entry, Node>;
-
-    struct ImportLinks {
-        int left;
-        int right;
-        int height;
-    };
-
     NodePtr root_;
 
     bool InsertInto(NodePtr& node, Entry& item);
@@ -67,19 +53,6 @@ private:
     bool IsValid(const Node* node, const K* lower, const K* upper) const;
     bool IsWithin(const K& key, const K* lower, const K* upper) const;
 
-    template <class Function>
-    void ForEach(Function function) const;
-    template <class Action, class OpenBranch, class CloseBranch>
-    static void VisitNode(const Node* node, TraversalOrder order,
-                          Action& action, OpenBranch& open, CloseBranch& close);
-
-    static constexpr int NoNode = -1;
-    int LinkPairs(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links) const;
-    void CheckLinks(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links,
-                   int root) const;
-    static NodePtr BuildFromLinks(const DynamicArray<ParentPair>& pairs,
-                                 const DynamicArray<ImportLinks>& links, int index);
-
 public:
     AVLTree() = default;
     AVLTree(const AVLTree& other);
@@ -99,7 +72,10 @@ public:
     bool CheckInvariants() const;
 
     std::unique_ptr<IEnumerator<Entry>> GetEnumerator() const override;
-    std::unique_ptr<IEnumerator<Entry>> GetEnumerator(TraversalOrder order) const;
+
+    // ЛКП. Обработчик принимает запись и, при необходимости, глубину узла.
+    template <class Function>
+    void ForEach(Function function) const;
 
     template <class Function>
     AVLTree Map(Function function) const;
@@ -115,11 +91,50 @@ public:
     bool operator!=(const AVLTree& other) const;
     AVLTree operator+(const AVLTree& other) const;
 
+    // Импорт дерева по парам «узел — родитель».
+    struct ParentPair {
+        Entry entry{};
+        std::optional<K> parentKey;
+    };
+
     static AVLTree FromPairs(const DynamicArray<ParentPair>& pairs);
 
-    // Вызывает action для элемента и обозначает вход и выход из каждой ветви.
-    template <class Action, class OpenBranch, class CloseBranch>
-    void Visit(TraversalOrder order, Action action, OpenBranch open, CloseBranch close) const;
+private:
+    struct ImportLinks {
+        int left;
+        int right;
+        int height;
+    };
+
+    static constexpr int NoNode = -1;
+    int LinkPairs(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links) const;
+    void CheckLinks(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links,
+                   int root) const;
+    static NodePtr BuildFromLinks(const DynamicArray<ParentPair>& pairs,
+                                 const DynamicArray<ImportLinks>& links, int index);
+
+    class TreeEnumerator : public IEnumerator<Entry> {
+    private:
+        struct Frame {
+            const Node* node;
+            int depth;
+        };
+
+        const Node* root_;
+        Frame current_{};
+        DynamicArray<Frame> stack_;
+        int count_ = 0;
+
+        void PushLeft(const Node* node, int depth);
+
+    public:
+        explicit TreeEnumerator(const Node* root);
+
+        int GetDepth() const { return current_.depth; }
+        bool MoveNext() override;
+        const Entry& GetCurrent() const override;
+        void Reset() override;
+    };
 };
 
 #include "impl/AVLTree.tpp"

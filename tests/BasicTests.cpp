@@ -4,7 +4,7 @@
 
 namespace {
     using Tree = Test::IntTree;
-    using Test::CheckKeys;
+    using Test::CheckShape;
     using Test::MakeTree;
 
     void EmptyAndDuplicate() {
@@ -37,17 +37,17 @@ namespace {
                 CHECK(tree.CheckInvariants());
             }
             CHECK(tree.GetHeight() == 2);
-            CheckKeys(tree, {2, 1, 3}, TraversalOrder::KLP);
+            CheckShape(tree, {{1, 1}, {2, 0}, {3, 1}});
         }
     }
 
     void RemoveLeafAndOneChild() {
         auto tree = MakeTree({{{8, 8}, std::nullopt}, {{4, 4}, 8}, {{12, 12}, 8}, {{6, 6}, 4}});
         CHECK(tree.Remove(4));
-        CheckKeys(tree, {8, 6, 12}, TraversalOrder::KLP);
+        CheckShape(tree, {{6, 1}, {8, 0}, {12, 1}});
         CHECK(!tree.Contains(4) && tree.CheckInvariants());
         CHECK(tree.Remove(12) && tree.CheckInvariants());
-        CheckKeys(tree, {8, 6}, TraversalOrder::KLP);
+        CheckShape(tree, {{6, 1}, {8, 0}});
     }
 
     void RemoveTwoChildren() {
@@ -56,7 +56,7 @@ namespace {
             {{9, 9}, 8}
         });
         CHECK(tree.Remove(5) && tree.CheckInvariants());
-        CheckKeys(tree, {7, 3, 8, 9}, TraversalOrder::KLP);
+        CheckShape(tree, {{3, 1}, {7, 0}, {8, 1}, {9, 2}});
         CHECK(tree.GetCount() == 4 && tree.Get(2).key == 8);
     }
 
@@ -66,11 +66,11 @@ namespace {
             {{9, 9}, 8}
         });
         CHECK(tree.Remove(2) && tree.CheckInvariants());
-        CheckKeys(tree, {8, 5, 7, 9}, TraversalOrder::KLP);
+        CheckShape(tree, {{5, 1}, {7, 2}, {8, 0}, {9, 1}});
 
         tree = MakeTree({{{5, 5}, std::nullopt}, {{2, 2}, 5}, {{8, 8}, 5}, {{7, 7}, 8}});
         CHECK(tree.Remove(2) && tree.CheckInvariants());
-        CheckKeys(tree, {7, 5, 8}, TraversalOrder::KLP);
+        CheckShape(tree, {{5, 1}, {7, 0}, {8, 1}});
     }
 
     void OrderedInput() {
@@ -130,7 +130,7 @@ namespace {
         CHECK(tree.Remove(8) && tree.CheckInvariants());
         CHECK(tree.GetCount() == 7 && !tree.Contains(8));
         CHECK(*tree.Find(10) == 100 && *tree.Find(11) == 110);
-        CheckKeys(tree, {10, 4, 2, 6, 14, 11, 16}, TraversalOrder::KLP);
+        CheckShape(tree, {{2, 2}, {4, 1}, {6, 2}, {10, 0}, {11, 2}, {14, 1}, {16, 2}});
     }
 
 }
