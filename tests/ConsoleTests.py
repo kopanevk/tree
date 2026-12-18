@@ -50,38 +50,42 @@ class ConsoleTests(unittest.TestCase):
             output,
         )
 
-    def test_import_extract_and_reject(self):
+    def test_subtree_depends_on_insertion_order(self):
         output = run_console(
-            "4", "6=60:4 12=120:8 8=80:- 4=40:8",
+            "1", "8 4 12",
+            "4", "6", "60",
             "8", "4",
-            "9", "6:4 4:-",
-            "9", "4:6 6:-",
-            "4", "8:- 4:8 2:4",
+            "9", "4 6",
+            "9", "6 4",
             "6",
             "0",
         )
         for message in (
-            "Поддерево: 4=40 6=60",
+            "Поддерево: 4=4 6=60",
             "Поддерево найдено",
             "Поддерево не найдено",
-            "Ошибка: Нарушен AVL-баланс",
-            "Обход: 4=40 6=60 8=80 12=120",
+            "Обход: 4=4 6=60 8=8 12=12",
         ):
             self.assertIn(message, output)
+        self.assertNotIn("Ошибка:", output)
 
     def test_edit_and_transform(self):
         output = run_console(
-            "1", "8=80 4=40 12=120 6=60 6=999",
+            "4", "8", "80",
+            "4", "4", "40",
+            "4", "12", "120",
+            "4", "6", "60",
+            "4", "6", "999",
             "2", "6",
             "2", "9",
             "3", "8",
             "10", "11", "60", "12",
-            "13", "6:- 4:6 12:6",
+            "13", "6 4 12",
             "14", "16",
             "0",
         )
         for message in (
-            "Добавлено: 4, дубликатов: 1",
+            "Запись добавлена", "Ключ уже существует",
             "Найдено значение: 60", "Не найден", "Удалён",
             "Map: 4=-40 6=-60 12=-120",
             "Where: 6=60 12=120", "Сумма: 220",
@@ -112,10 +116,27 @@ class ConsoleTests(unittest.TestCase):
         self.assertIn("Узлов: 10", first)
         self.assertNotIn("Ошибка:", first)
 
-    def test_bad_pair_preserves_tree_and_traversal_needs_no_input(self):
-        output = run_console("4", "-2=20:- -3=30:-2", "4", "1:- 2", "6", "6", "0")
-        self.assertEqual(output.count("Ошибка:"), 1)
+    def test_invalid_input_preserves_tree(self):
+        output = run_console(
+            "4", "-2", "20", "4", "-3", "30",
+            "1", "8 4=40", "4", "5", "ошибка", "9", "4:- 6:4",
+            "6", "6", "0",
+        )
+        self.assertEqual(output.count("Ошибка:"), 3)
         self.assertEqual(output.count("Обход: -3=30 -2=20"), 2)
+
+    def test_batch_insertion_and_merge(self):
+        output = run_console("1", "3 2 3 1", "13", "4 3", "6", "0")
+        self.assertIn("Добавлено: 3, дубликатов: 1", output)
+        self.assertIn("Ключи различаются", output)
+        self.assertIn("Слияние: 1=1 2=2 3=3 4=4", output)
+        self.assertIn("Обход: 1=1 2=2 3=3\n", output)
+
+    def test_empty_second_tree(self):
+        output = run_console("1", "5", "9", "", "13", "", "0")
+        self.assertIn("Поддерево найдено", output)
+        self.assertIn("Слияние: 5=5", output)
+        self.assertNotIn("Ошибка:", output)
 
     def test_set_operations(self):
         output = run_console("7", "4 2 4 1", "5 2 4", "7", "", "2", "0")

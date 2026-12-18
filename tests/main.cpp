@@ -7,8 +7,11 @@ void Test::Check(bool condition, const char* expression, const char* file, int l
     }
 }
 
-Test::IntTree Test::MakeTree(std::initializer_list<IntTree::ParentPair> pairs) {
-    return IntTree::FromPairs(MakeArray<IntTree::ParentPair>(pairs));
+Test::IntTree Test::MakeTree(std::initializer_list<IntTree::Entry> entries) {
+    IntTree tree;
+    for (const auto& entry : entries)
+        CHECK(tree.Insert(entry));
+    return tree;
 }
 
 void Test::CheckKeys(const IntTree& tree, std::initializer_list<int> expected) {
@@ -53,7 +56,6 @@ int main() {
     Test::Runner runner;
     RunBasicTests(runner);
     RunOperationTests(runner);
-    RunImportTests(runner);
     RunSetTests(runner);
     return runner.Report();
 }

@@ -42,7 +42,7 @@ namespace {
     }
 
     void RemoveLeafAndOneChild() {
-        auto tree = MakeTree({{{8, 8}, std::nullopt}, {{4, 4}, 8}, {{12, 12}, 8}, {{6, 6}, 4}});
+        auto tree = MakeTree({{8, 8}, {4, 4}, {12, 12}, {6, 6}});
         CHECK(tree.Remove(4));
         CheckShape(tree, {{6, 1}, {8, 0}, {12, 1}});
         CHECK(!tree.Contains(4) && tree.CheckInvariants());
@@ -51,24 +51,18 @@ namespace {
     }
 
     void RemoveTwoChildren() {
-        auto tree = MakeTree({
-            {{5, 5}, std::nullopt}, {{3, 3}, 5}, {{8, 8}, 5}, {{7, 7}, 8},
-            {{9, 9}, 8}
-        });
+        auto tree = MakeTree({{5, 5}, {3, 3}, {8, 8}, {7, 7}, {9, 9}});
         CHECK(tree.Remove(5) && tree.CheckInvariants());
         CheckShape(tree, {{3, 1}, {7, 0}, {8, 1}, {9, 2}});
         CHECK(tree.GetCount() == 4 && tree.Get(2).key == 8);
     }
 
     void DeleteRebalances() {
-        auto tree = MakeTree({
-            {{5, 5}, std::nullopt}, {{2, 2}, 5}, {{8, 8}, 5}, {{7, 7}, 8},
-            {{9, 9}, 8}
-        });
+        auto tree = MakeTree({{5, 5}, {2, 2}, {8, 8}, {7, 7}, {9, 9}});
         CHECK(tree.Remove(2) && tree.CheckInvariants());
         CheckShape(tree, {{5, 1}, {7, 2}, {8, 0}, {9, 1}});
 
-        tree = MakeTree({{{5, 5}, std::nullopt}, {{2, 2}, 5}, {{8, 8}, 5}, {{7, 7}, 8}});
+        tree = MakeTree({{5, 5}, {2, 2}, {8, 8}, {7, 7}});
         CHECK(tree.Remove(2) && tree.CheckInvariants());
         CheckShape(tree, {{5, 1}, {7, 0}, {8, 1}});
     }
@@ -106,7 +100,7 @@ namespace {
     }
 
     void CopyAndMove() {
-        Tree source = MakeTree({{{2, 2}, std::nullopt}, {{1, 1}, 2}, {{3, 3}, 2}});
+        Tree source = MakeTree({{2, 2}, {1, 1}, {3, 3}});
         Tree copy(source);
         CHECK(copy == source && copy.ContainsSubtree(source));
         CHECK(copy.Get(1).value == source.Get(1).value);
@@ -124,8 +118,8 @@ namespace {
 
     void SuccessorKeepsRightChildAndValue() {
         auto tree = MakeTree({
-            {{8, 80}, std::nullopt}, {{4, 40}, 8}, {{14, 140}, 8}, {{2, 20}, 4},
-            {{6, 60}, 4}, {{10, 100}, 14}, {{16, 160}, 14}, {{11, 110}, 10}
+            {8, 80}, {4, 40}, {14, 140}, {2, 20},
+            {6, 60}, {10, 100}, {16, 160}, {11, 110}
         });
         CHECK(tree.Remove(8) && tree.CheckInvariants());
         CHECK(tree.GetCount() == 7 && !tree.Contains(8));

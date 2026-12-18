@@ -12,7 +12,7 @@
 namespace Test {
     using IntTree = AVLTree<int, int>;
 
-    IntTree MakeTree(std::initializer_list<IntTree::ParentPair> pairs);
+    IntTree MakeTree(std::initializer_list<IntTree::Entry> entries);
     void CheckKeys(const IntTree& tree, std::initializer_list<int> expected);
 
     struct KeyAtDepth {
@@ -46,7 +46,6 @@ namespace Test {
 
 void RunBasicTests(Test::Runner& runner);
 void RunOperationTests(Test::Runner& runner);
-void RunImportTests(Test::Runner& runner);
 void RunSetTests(Test::Runner& runner);
 
 #include "Tests.tpp"

@@ -50,29 +50,7 @@ namespace {
         return value;
     }
 
-    Tree::Entry ReadEntry(std::string_view token) {
-        auto separator = token.find('=');
-        if (separator == std::string_view::npos) {
-            int key = ReadNumber<int>(token);
-            return {key, key};
-        }
-        return {ReadNumber<int>(token.substr(0, separator)),
-                ReadNumber<int>(token.substr(separator + 1))};
-    }
-
-    Tree::ParentPair ReadPair(std::string_view token) {
-        auto separator = token.find(':');
-        if (separator == std::string_view::npos)
-            throw std::invalid_argument("Ожидалась пара ключ=значение:родитель");
-        auto entry = ReadEntry(token.substr(0, separator));
-        auto parent = token.substr(separator + 1);
-        if (parent == "-" || parent == "—")
-            return {entry, std::nullopt};
-        return {entry, ReadNumber<int>(parent)};
-    }
-
-    template <class T, class Parse>
-    DynamicArray<T> ReadItems(const std::string& line, Parse parse) {
+    DynamicArray<int> ReadNumbers(const std::string& line) {
         std::istringstream input(line);
         int count = 0;
         std::string token;
@@ -84,12 +62,19 @@ namespace {
 
         input.clear();
         input.seekg(0);
-        DynamicArray<T> items(count);
+        DynamicArray<int> items(count);
         for (int i = 0; i < count; ++i) {
             input >> token;
-            items[i] = parse(token);
+            items[i] = ReadNumber<int>(token);
         }
         return items;
+    }
+
+    int InsertKeys(Tree& tree, const DynamicArray<int>& keys) {
+        int inserted = 0;
+        for (int i = 0; i < keys.GetSize(); ++i)
+            inserted += tree.Insert(keys[i], keys[i]);
+        return inserted;
     }
 
     class Console {
@@ -101,10 +86,10 @@ namespace {
         std::string ReadLine(const char* prompt);
         int ReadInt(const char* prompt);
         Tree ReadTree();
-        IntSet ReadSet(const char* prompt);
         void PrintMenu();
         void PrintState();
         void InsertValues();
+        void InsertEntry();
         void FindValue();
         void Generate();
         void PrintEntries(const char* label, const Tree& tree,
@@ -136,19 +121,15 @@ namespace {
     }
 
     Tree Console::ReadTree() {
-        auto line = ReadLine("Пары ключ=значение:родитель через пробел, для корня родитель — дефис> ");
-        return Tree::FromPairs(ReadItems<Tree::ParentPair>(line, ReadPair));
-    }
-
-    IntSet Console::ReadSet(const char* prompt) {
-        auto values = ReadItems<int>(ReadLine(prompt), ReadNumber<int>);
-        return IntSet(values);
+        Tree other;
+        InsertKeys(other, ReadNumbers(ReadLine("Ключи второго дерева в порядке вставки> ")));
+        return other;
     }
 
     void Console::PrintMenu() {
         output_ << "\nAVL-дерево поиска\n"
-                   " 1  Вставить записи      2  Найти по ключу       3  Удалить по ключу\n"
-                   " 4  Импортировать пары   5  Сгенерировать числа  6  Обход ЛКП\n"
+                   " 1  Вставить числа       2  Найти по ключу       3  Удалить по ключу\n"
+                   " 4  Добавить запись      5  Сгенерировать числа  6  Обход ЛКП\n"
                    " 7  Операции множеств    8  Извлечь ветвь        9  Проверить вхождение ветви\n"
                    "10  Map (знак значения) 11  Where (порог)       12  Reduce (сумма значений)\n"
                    "13  Сравнить и слить    14  Очистить           15  Показать меню\n"
@@ -161,16 +142,19 @@ namespace {
     }
 
     void Console::InsertValues() {
-        auto line = ReadLine("Записи ключ=значение через пробел> ");
-        auto entries = ReadItems<Tree::Entry>(line, ReadEntry);
-        int count = entries.GetSize();
+        auto keys = ReadNumbers(ReadLine("Числа через пробел (значение равно ключу)> "));
+        int count = keys.GetSize();
         if (count == 0)
-            throw std::invalid_argument("Введите хотя бы одну запись");
+            throw std::invalid_argument("Введите хотя бы одно число");
 
-        int inserted = 0;
-        for (int i = 0; i < entries.GetSize(); ++i)
-            inserted += tree_.Insert(entries[i]);
+        int inserted = InsertKeys(tree_, keys);
         output_ << "Добавлено: " << inserted << ", дубликатов: " << count - inserted << '\n';
+    }
+
+    void Console::InsertEntry() {
+        int key = ReadInt("Ключ> ");
+        int value = ReadInt("Значение> ");
+        output_ << (tree_.Insert(key, value) ? "Запись добавлена\n" : "Ключ уже существует\n");
     }
 
     void Console::FindValue() {
@@ -211,8 +195,7 @@ namespace {
         }
 
         Tree generated;
-        for (int i = 0; i < values.GetSize(); ++i)
-            generated.Insert(values[i], values[i]);
+        InsertKeys(generated, values);
         tree_ = std::move(generated);
         output_ << "Дерево сгенерировано. Начальное значение: " << seed << '\n';
     }
@@ -244,8 +227,8 @@ namespace {
     }
 
     void Console::PrintSetOperations() {
-        IntSet first = ReadSet("Элементы A через пробел> ");
-        IntSet second = ReadSet("Элементы B через пробел> ");
+        IntSet first(ReadNumbers(ReadLine("Элементы A через пробел> ")));
+        IntSet second(ReadNumbers(ReadLine("Элементы B через пробел> ")));
         PrintSet("Объединение", first.Union(second));
         PrintSet("Пересечение", first.Intersection(second));
         PrintSet("Разность A и B", first.Difference(second));
@@ -295,10 +278,7 @@ namespace {
             case 3:
                 output_ << (tree_.Remove(ReadInt("Ключ> ")) ? "Удалён\n" : "Не найден\n");
                 break;
-            case 4:
-                tree_ = ReadTree();
-                output_ << "Дерево импортировано\n";
-                break;
+            case 4: InsertEntry(); break;
             case 5: Generate(); break;
             case 6: PrintEntries("Обход", tree_, PreviewCount); break;
             case 7: PrintSetOperations(); break;

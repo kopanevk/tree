@@ -6,7 +6,6 @@
 #include "../interfaces/IEnumerator.h"
 #include <cstddef>
 #include <memory>
-#include <optional>
 #include <utility>
 
 template <class K, class V>
@@ -91,28 +90,7 @@ public:
     bool operator!=(const AVLTree& other) const;
     AVLTree operator+(const AVLTree& other) const;
 
-    // Импорт дерева по парам «узел — родитель».
-    struct ParentPair {
-        Entry entry{};
-        std::optional<K> parentKey;
-    };
-
-    static AVLTree FromPairs(const DynamicArray<ParentPair>& pairs);
-
 private:
-    struct ImportLinks {
-        int left;
-        int right;
-        int height;
-    };
-
-    static constexpr int NoNode = -1;
-    int LinkPairs(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links) const;
-    void CheckLinks(const DynamicArray<ParentPair>& pairs, DynamicArray<ImportLinks>& links,
-                   int root) const;
-    static NodePtr BuildFromLinks(const DynamicArray<ParentPair>& pairs,
-                                 const DynamicArray<ImportLinks>& links, int index);
-
     class TreeEnumerator : public IEnumerator<Entry> {
     private:
         struct Frame {

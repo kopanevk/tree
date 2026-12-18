@@ -8,8 +8,8 @@ namespace {
     using Test::MakeTree;
 
     void InOrderTraversal() {
-        auto tree = MakeTree({{{8, 80}, std::nullopt}, {{4, 40}, 8}, {{12, 120}, 8},
-                              {{6, 60}, 4}, {{10, 100}, 12}});
+        auto tree = MakeTree({{8, 80}, {4, 40}, {12, 120},
+                              {6, 60}, {10, 100}});
         CheckKeys(tree, {4, 6, 8, 10, 12});
         std::string keys;
         tree.ForEach([&](const Tree::Entry& item) {
@@ -22,7 +22,7 @@ namespace {
     }
 
     void InterfacesAndEnumerator() {
-        auto tree = MakeTree({{{2, 200}, std::nullopt}, {{1, 1}, 2}, {{3, 3}, 2}});
+        auto tree = MakeTree({{2, 200}, {1, 1}, {3, 3}});
         const ICollection<Tree::Entry, int>& collection = tree;
         CHECK(collection.GetCount() == 3 && collection.Contains(3));
         CHECK(collection.Get(1).key == 2 && collection.Get(1).value == 200);
@@ -49,7 +49,7 @@ namespace {
     }
 
     void FunctionalOperations() {
-        auto tree = MakeTree({{{2, 20}, std::nullopt}, {{1, 10}, 2}, {{3, 30}, 2}});
+        auto tree = MakeTree({{2, 20}, {1, 10}, {3, 30}});
         auto mapped = tree.Map([](const Tree::Entry& entry) {
             return Tree::Entry{entry.key % 2, -entry.value};
         });
@@ -79,14 +79,14 @@ namespace {
     }
 
     void SubtreeShapeAndIndependence() {
-        auto tree = MakeTree({{{8, 8}, std::nullopt}, {{4, 4}, 8}, {{12, 12}, 8}, {{6, 6}, 4}});
+        auto tree = MakeTree({{8, 8}, {4, 4}, {12, 12}, {6, 6}});
         auto branch = tree.GetSubtree(4);
         Test::CheckShape(branch, {{4, 0}, {6, 1}});
         CHECK(tree.ContainsSubtree(branch));
         CHECK(tree.ContainsSubtree(tree) && tree.ContainsSubtree(Tree()));
         CHECK(!Tree().ContainsSubtree(tree));
-        CHECK(!tree.ContainsSubtree(MakeTree({{{6, 6}, std::nullopt}, {{4, 4}, 6}})));
-        CHECK(!tree.ContainsSubtree(MakeTree({{{4, 4}, std::nullopt}})));
+        CHECK(!tree.ContainsSubtree(MakeTree({{6, 6}, {4, 4}})));
+        CHECK(!tree.ContainsSubtree(MakeTree({{4, 4}})));
         CHECK(tree.GetSubtree(12).GetCount() == 1);
         THROWS(std::out_of_range, tree.GetSubtree(99));
 
@@ -95,9 +95,9 @@ namespace {
     }
 
     void EqualityAndMerge() {
-        auto left = MakeTree({{{1, 1}, std::nullopt}, {{2, 2}, 1}});
-        auto same = MakeTree({{{2, 20}, std::nullopt}, {{1, 10}, 2}});
-        auto other = MakeTree({{{2, 20}, std::nullopt}, {{3, 30}, 2}});
+        auto left = MakeTree({{1, 1}, {2, 2}});
+        auto same = MakeTree({{2, 20}, {1, 10}});
+        auto other = MakeTree({{2, 20}, {3, 30}});
         CHECK(left == same && !(left != same));
         CHECK(left != other && left != Tree());
         auto merged = left + other;
@@ -109,9 +109,9 @@ namespace {
 
     void RecordsWithKeys() {
         using Catalog = AVLTree<int, std::string>;
-        auto catalog = Catalog::FromPairs(Test::MakeArray<Catalog::ParentPair>({
-            {{5, "Андрей"}, 10}, {{10, "Ирина"}, std::nullopt}
-        }));
+        Catalog catalog;
+        CHECK(catalog.Insert(10, "Ирина"));
+        CHECK(catalog.Insert(5, "Андрей"));
         CHECK(catalog.GetCount() == 2 && catalog.CheckInvariants());
         CHECK(catalog.Get(0).key == 5 && catalog.Get(0).value == "Андрей");
         CHECK(*catalog.Find(10) == "Ирина");
@@ -158,7 +158,7 @@ void RunOperationTests(Test::Runner& runner) {
     runner.Run("Map, Where и Reduce", FunctionalOperations);
     runner.Run("Форма и независимость поддерева", SubtreeShapeAndIndependence);
     runner.Run("Сравнение и слияние", EqualityAndMerge);
-    runner.Run("Импорт и поиск записей по идентификатору", RecordsWithKeys);
+    runner.Run("Вставка и поиск записей по идентификатору", RecordsWithKeys);
     runner.Run("Удаление для типа без оператора присваивания", DeleteWithoutAssigningValue);
     runner.Run("Перемещаемые значения и аккумулятор", MoveOnlyValueAndAccumulator);
 }
