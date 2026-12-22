@@ -6,7 +6,7 @@
 namespace {
     using Test::MakeArray;
 
-    void SetThroughCollection() {
+    void InsertAndRemoveSetElementsViaICollection() {
         Set<int> values;
         ICollection<int>& collection = values;
         CHECK(collection.Insert(4));
@@ -17,7 +17,7 @@ namespace {
         CHECK(!values.Contains(4) && values.GetCount() == 0);
     }
 
-    void BasicOperations() {
+    void InsertRemoveAndCopyStringSet() {
         const auto input = MakeArray<std::string>({"яблоко", "груша", "яблоко"});
         Set<std::string> values(input);
         CHECK(values.GetCount() == 2);
@@ -33,7 +33,7 @@ namespace {
         CHECK(copy != values && values.Contains("яблоко"));
     }
 
-    void SetAlgebra() {
+    void UnionIntersectionDifferenceAndSubset() {
         const Set<int> first(MakeArray<int>({4, 1, 2}));
         const Set<int> second(MakeArray<int>({5, 2, 4}));
         const Set<int> shared(MakeArray<int>({2, 4}));
@@ -59,7 +59,7 @@ namespace {
         bool operator<(const ByKey& other) const { return key < other.key; }
     };
 
-    void EquivalenceByOrdering() {
+    void CompareElementsByKeyOnly() {
         Set<ByKey> left(MakeArray<ByKey>({{7, "первый"}}));
         Set<ByKey> right(MakeArray<ByKey>({{7, "второй"}}));
         CHECK(!left.Insert({7, "дубликат"}));
@@ -69,7 +69,7 @@ namespace {
         merged.ForEach([](const ByKey& value) { CHECK(value.label == "первый"); });
     }
 
-    void FunctionalOperations() {
+    void MapToStringsFilterAndReduceSet() {
         const Set<int> values(MakeArray<int>({3, 1, 2}));
         auto mapped = values.Map([](int value) { return std::to_string(value % 2); });
         CHECK(mapped == Set<std::string>(MakeArray<std::string>({"0", "1"})));
@@ -86,9 +86,10 @@ namespace {
 }
 
 void RunSetTests(Test::Runner& runner) {
-    runner.Run("Вставка и удаление в множестве через ICollection", SetThroughCollection);
-    runner.Run("Вставка, поиск и удаление в множестве", BasicOperations);
-    runner.Run("Объединение, пересечение, разность и включение", SetAlgebra);
-    runner.Run("Эквивалентность элементов множества по порядку", EquivalenceByOrdering);
-    runner.Run("Map, Where и Reduce множества", FunctionalOperations);
+    std::cout << "\n" << __FILE__ << " — Множества\n";
+    runner.Run("ICollection — вставка и удаление элемента множества", InsertAndRemoveSetElementsViaICollection);
+    runner.Run("Insert, Remove и копирование — строки и дубликаты", InsertRemoveAndCopyStringSet);
+    runner.Run("Union, Intersection, Difference и IsSubsetOf — в том числе с пустым множеством", UnionIntersectionDifferenceAndSubset);
+    runner.Run("Уникальность по оператору < — одинаковый ключ при разных подписях", CompareElementsByKeyOnly);
+    runner.Run("Map, Where и Reduce — смена типа, отбор и порядок свёртки", MapToStringsFilterAndReduceSet);
 }

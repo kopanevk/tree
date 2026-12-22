@@ -27,6 +27,19 @@ make bench-quick     # проверка замера до 100 000 элемент
 make clean           # очистка локальной сборки
 ```
 
+## Где искать тесты
+
+`make test` запускает все четыре группы.
+
+| Что проверить | Файл |
+|---|---|
+| Вставка, удаление, повороты, баланс, копирование и сравнение со `std::set` | [AVLTreeCoreTests.cpp](tests/AVLTreeCoreTests.cpp) |
+| Обход, перечислитель, `Map`, `Where`, `Reduce`, поддеревья и слияние | [AVLTreeOperationsTests.cpp](tests/AVLTreeOperationsTests.cpp) |
+| Множества, дубликаты, объединение, пересечение, разность и включение | [SetTests.cpp](tests/SetTests.cpp) |
+| Команды меню, ввод с ошибками и схема дерева | [ConsoleTests.py](tests/ConsoleTests.py) |
+
+Точка входа C++-тестов — [tests/main.cpp](tests/main.cpp). Точка входа программы — [src/console/main.cpp](src/console/main.cpp).
+
 ## Проверка в консоли
 
 Дерево создаётся пустым. Порядок вставки ключей и балансировка определяют форму дерева.

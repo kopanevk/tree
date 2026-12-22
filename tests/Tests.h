@@ -46,8 +46,8 @@ namespace Test {
 #define THROWS(exception, expression) \
     Test::Throws<exception>([&] { (void)(expression); }, #expression, __FILE__, __LINE__)
 
-void RunBasicTests(Test::Runner& runner);
-void RunOperationTests(Test::Runner& runner);
+void RunAVLTreeCoreTests(Test::Runner& runner);
+void RunAVLTreeOperationsTests(Test::Runner& runner);
 void RunSetTests(Test::Runner& runner);
 
 #include "Tests.tpp"

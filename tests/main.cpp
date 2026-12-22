@@ -69,8 +69,8 @@ int Test::Runner::Report() const {
 
 int main() {
     Test::Runner runner;
-    RunBasicTests(runner);
-    RunOperationTests(runner);
+    RunAVLTreeCoreTests(runner);
+    RunAVLTreeOperationsTests(runner);
     RunSetTests(runner);
     return runner.Report();
 }

@@ -7,7 +7,7 @@ namespace {
     using Test::CheckKeys;
     using Test::MakeTree;
 
-    void InOrderTraversal() {
+    void ForEachVisitsKeysInAscendingOrder() {
         auto tree = MakeTree({{8, 80}, {4, 40}, {12, 120},
                               {6, 60}, {10, 100}});
         CheckKeys(tree, {4, 6, 8, 10, 12});
@@ -21,7 +21,7 @@ namespace {
         empty.ForEach([](const Tree::Entry&) { CHECK(false); });
     }
 
-    void InterfacesAndEnumerator() {
+    void EnumeratorResetAndBoundaryAccess() {
         auto tree = MakeTree({{2, 200}, {1, 1}, {3, 3}});
         const ICollection<Tree::Entry, int>& collection = tree;
         CHECK(collection.GetCount() == 3 && collection.Contains(3));
@@ -47,7 +47,7 @@ namespace {
         THROWS(std::out_of_range, end->GetCurrent());
     }
 
-    void FunctionalOperations() {
+    void MapKeyCollisionsWhereAndReduceOrder() {
         auto tree = MakeTree({{2, 20}, {1, 10}, {3, 30}});
         auto mapped = tree.Map([](const Tree::Entry& entry) {
             return Tree::Entry{entry.key % 2, -entry.value};
@@ -79,7 +79,7 @@ namespace {
         Test::CheckTree(tree);
     }
 
-    void SubtreeShapeAndIndependence() {
+    void GetSubtreeCopyAndContainsSubtreeShape() {
         auto tree = MakeTree({{8, 8}, {4, 4}, {12, 12}, {6, 6}});
         auto branch = tree.GetSubtree(4);
         CHECK(branch.GetCount() == 2);
@@ -99,7 +99,7 @@ namespace {
         Test::CheckTree(tree);
     }
 
-    void EqualityAndMerge() {
+    void CompareKeysAndMergeKeepingLeftValue() {
         auto left = MakeTree({{1, 1}, {2, 2}});
         auto same = MakeTree({{2, 20}, {1, 10}});
         auto other = MakeTree({{2, 20}, {3, 30}});
@@ -112,7 +112,7 @@ namespace {
         CHECK(left.GetCount() == 2 && other.GetCount() == 2);
     }
 
-    void RecordsWithKeys() {
+    void FindStringValuesByIntegerKey() {
         using Catalog = AVLTree<int, std::string>;
         Catalog catalog;
         CHECK(catalog.Insert(10, "Ирина"));
@@ -133,7 +133,7 @@ namespace {
         int value;
     };
 
-    void DeleteWithoutAssigningValue() {
+    void RemoveWithoutValueAssignment() {
         AVLTree<int, NonAssignable> tree;
         CHECK(tree.Insert(2, NonAssignable(20)));
         CHECK(tree.Insert(1, NonAssignable(10)));
@@ -143,7 +143,7 @@ namespace {
         Test::CheckTree(tree);
     }
 
-    void MoveOnlyValueAndAccumulator() {
+    void ReduceWithMoveOnlyValueAndAccumulator() {
         AVLTree<std::string, std::unique_ptr<int>> tree;
         CHECK(tree.Insert("b", std::make_unique<int>(20)));
         CHECK(tree.Insert("a", std::make_unique<int>(10)));
@@ -158,7 +158,7 @@ namespace {
         CHECK(*sum == 40);
     }
 
-    void TreeThroughCollection() {
+    void InsertAndRemoveTreeEntriesViaICollection() {
         Tree tree;
         ICollection<Tree::Entry, int>& collection = tree;
         CHECK(collection.Insert({4, 40}));
@@ -173,14 +173,15 @@ namespace {
 
 }
 
-void RunOperationTests(Test::Runner& runner) {
-    runner.Run("Обход ЛКП", InOrderTraversal);
-    runner.Run("Интерфейсы коллекции и перечислителя", InterfacesAndEnumerator);
-    runner.Run("Вставка и удаление в дереве через ICollection", TreeThroughCollection);
-    runner.Run("Map, Where и Reduce", FunctionalOperations);
-    runner.Run("Форма и независимость поддерева", SubtreeShapeAndIndependence);
-    runner.Run("Сравнение и слияние", EqualityAndMerge);
-    runner.Run("Вставка и поиск записей по идентификатору", RecordsWithKeys);
-    runner.Run("Удаление для типа без оператора присваивания", DeleteWithoutAssigningValue);
-    runner.Run("Перемещаемые значения и аккумулятор", MoveOnlyValueAndAccumulator);
+void RunAVLTreeOperationsTests(Test::Runner& runner) {
+    std::cout << "\n" << __FILE__ << " — Обход, обработка записей и поддеревья\n";
+    runner.Run("ForEach — обход ЛКП по возрастанию ключей", ForEachVisitsKeysInAscendingOrder);
+    runner.Run("TreeEnumerator — Reset и GetCurrent до начала и после конца обхода", EnumeratorResetAndBoundaryAccess);
+    runner.Run("ICollection — вставка записи и удаление по ключу", InsertAndRemoveTreeEntriesViaICollection);
+    runner.Run("Map, Where и Reduce — совпадение ключей, отбор и порядок свёртки", MapKeyCollisionsWhereAndReduceOrder);
+    runner.Run("GetSubtree и ContainsSubtree — независимость копии и совпадение формы", GetSubtreeCopyAndContainsSubtreeShape);
+    runner.Run("Операторы == и + — сравнение ключей и приоритет значения слева", CompareKeysAndMergeKeepingLeftValue);
+    runner.Run("Find — поиск имени по числовому ключу", FindStringValuesByIntegerKey);
+    runner.Run("Remove — удаление узла со значением без оператора присваивания", RemoveWithoutValueAssignment);
+    runner.Run("Reduce — значение и аккумулятор типа unique_ptr", ReduceWithMoveOnlyValueAndAccumulator);
 }

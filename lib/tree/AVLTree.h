@@ -45,7 +45,6 @@ private:
     bool SameShape(const Node* left, const Node* right) const;
 
     static int Height(const Node* node) noexcept;
-    static int HeightFromChildren(int leftHeight, int rightHeight) noexcept;
     static int Balance(const Node& node) noexcept;
     static void Update(Node& node) noexcept;
     static void RotateLeft(NodePtr& node) noexcept;

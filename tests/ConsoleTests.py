@@ -22,7 +22,8 @@ def run_console(*lines):
 
 
 class ConsoleTests(unittest.TestCase):
-    def test_horizontal_tree_diagram(self):
+    def test_diagram_for_empty_and_populated_tree(self):
+        """Меню 16 — схема пустого и заполненного дерева."""
         output = run_console("16", "1", "1 3 4 2 5", "16", "0")
         self.assertIn("Дерево:\nПустое дерево\n", output)
         self.assertIn(
@@ -36,6 +37,7 @@ class ConsoleTests(unittest.TestCase):
         )
 
     def test_diagram_with_nested_branches(self):
+        """Меню 16 — расположение и соединение вложенных ветвей."""
         output = run_console("1", "8 4 12 2 6 10 14 3", "16", "0")
         self.assertIn(
             "Дерево:\n"
@@ -50,7 +52,8 @@ class ConsoleTests(unittest.TestCase):
             output,
         )
 
-    def test_subtree_depends_on_insertion_order(self):
+    def test_extract_subtree_and_check_its_shape(self):
+        """Меню 8, 9 — извлечение ветви и проверка её формы."""
         output = run_console(
             "1", "8 4 12",
             "4", "6", "60",
@@ -69,7 +72,8 @@ class ConsoleTests(unittest.TestCase):
             self.assertIn(message, output)
         self.assertNotIn("Ошибка:", output)
 
-    def test_edit_and_transform(self):
+    def test_edit_tree_then_map_filter_sum_merge_and_clear(self):
+        """Меню 2–4, 10–14 — поиск, изменение, Map, Where, Reduce, слияние и очистка."""
         output = run_console(
             "4", "8", "80",
             "4", "4", "40",
@@ -94,7 +98,8 @@ class ConsoleTests(unittest.TestCase):
         ):
             self.assertIn(message, output)
 
-    def test_generation_and_bad_manual_input(self):
+    def test_invalid_input_preserves_generated_keys(self):
+        """Меню 1, 5, 6 — ошибочный ввод сохраняет сгенерированные ключи."""
         output = run_console(
             "5", "6", "-3", "2", "42",
             "6",
@@ -110,13 +115,15 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(output.count("Ошибка:"), 3)
 
     def test_repeatable_generation_and_end_of_input(self):
+        """Меню 5, 6, 4 — повторяемость генерации и конец ввода при вставке."""
         lines = ("5", "10", "-1000000", "1000000", "99", "6", "4")
         first = run_console(*lines)
         self.assertEqual(first, run_console(*lines))
         self.assertIn("Узлов: 10", first)
         self.assertNotIn("Ошибка:", first)
 
-    def test_invalid_input_preserves_tree(self):
+    def test_malformed_keys_and_values_preserve_tree(self):
+        """Меню 1, 4, 9 — ошибки в ключах и значениях сохраняют исходное дерево."""
         output = run_console(
             "4", "-2", "20", "4", "-3", "30",
             "1", "8 4=40", "4", "5", "ошибка", "9", "4:- 6:4",
@@ -125,7 +132,8 @@ class ConsoleTests(unittest.TestCase):
         self.assertEqual(output.count("Ошибка:"), 3)
         self.assertEqual(output.count("Обход: -3=30 -2=20"), 2)
 
-    def test_batch_insertion_and_merge(self):
+    def test_batch_duplicates_and_merge_without_mutation(self):
+        """Меню 1, 13 — подсчёт дубликатов и слияние без изменения исходного дерева."""
         output = run_console("1", "3 2 3 1", "13", "4 3", "6", "0")
         self.assertIn("Добавлено: 3, дубликатов: 1", output)
         self.assertIn("Ключи различаются", output)
@@ -133,12 +141,14 @@ class ConsoleTests(unittest.TestCase):
         self.assertIn("Обход: 1=1 2=2 3=3\n", output)
 
     def test_empty_second_tree(self):
+        """Меню 9, 13 — вхождение и слияние с пустым деревом."""
         output = run_console("1", "5", "9", "", "13", "", "0")
         self.assertIn("Поддерево найдено", output)
         self.assertIn("Слияние: 5=5", output)
         self.assertNotIn("Ошибка:", output)
 
-    def test_set_operations(self):
+    def test_set_operations_with_duplicates_and_empty_input(self):
+        """Меню 7 — операции над множествами с повторами и пустым вводом."""
         output = run_console("7", "4 2 4 1", "5 2 4", "7", "", "2", "0")
         for message in (
             "Объединение: 1 2 4 5",
@@ -154,4 +164,4 @@ class ConsoleTests(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdexcept>
 #include <type_traits>
 
@@ -33,18 +34,13 @@ int AVLTree<K, V>::Height(const Node* node) noexcept {
 }
 
 template <LessComparableKey K, class V>
-int AVLTree<K, V>::HeightFromChildren(int leftHeight, int rightHeight) noexcept {
-    return 1 + (leftHeight > rightHeight ? leftHeight : rightHeight);
-}
-
-template <LessComparableKey K, class V>
 int AVLTree<K, V>::Balance(const Node& node) noexcept {
     return Height(node.left.get()) - Height(node.right.get());
 }
 
 template <LessComparableKey K, class V>
 void AVLTree<K, V>::Update(Node& node) noexcept {
-    node.height = HeightFromChildren(Height(node.left.get()), Height(node.right.get()));
+    node.height = 1 + std::max(Height(node.left.get()), Height(node.right.get()));
 }
 
 template <LessComparableKey K, class V>

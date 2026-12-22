@@ -19,7 +19,7 @@ namespace {
     static_assert(!ValidTreeKey<NoOrdering>);
     static_assert(!ValidTreeKey<InvalidOrdering>);
 
-    void EmptyAndDuplicate() {
+    void EmptyTreeAndDuplicateKey() {
         Tree tree;
         CHECK(tree.GetCount() == 0);
         CHECK(tree.GetHeight() == 0);
@@ -37,7 +37,7 @@ namespace {
         Test::CheckTree(tree);
     }
 
-    void FourRotations() {
+    void InsertTriggersAllFourRotations() {
         using Test::MakeArray;
         const auto values = MakeArray<DynamicArray<int>>({
             MakeArray<int>({3, 2, 1}), MakeArray<int>({1, 2, 3}),
@@ -55,7 +55,7 @@ namespace {
         }
     }
 
-    void RemoveLeafAndOneChild() {
+    void RemoveLeafAndNodeWithOneChild() {
         auto tree = MakeTree({{8, 8}, {4, 4}, {12, 12}, {6, 6}});
         CHECK(tree.Remove(4));
         CheckShape(tree, {{6, 1}, {8, 0}, {12, 1}});
@@ -66,7 +66,7 @@ namespace {
         CheckShape(tree, {{6, 1}, {8, 0}});
     }
 
-    void RemoveTwoChildren() {
+    void RemoveRootWithTwoChildren() {
         auto tree = MakeTree({{5, 5}, {3, 3}, {8, 8}, {7, 7}, {9, 9}});
         CHECK(tree.Remove(5));
         Test::CheckTree(tree);
@@ -74,7 +74,7 @@ namespace {
         CHECK(tree.GetCount() == 4 && tree.Contains(8));
     }
 
-    void DeleteRebalances() {
+    void RemoveTriggersSingleAndDoubleRotations() {
         auto tree = MakeTree({{5, 5}, {2, 2}, {8, 8}, {7, 7}, {9, 9}});
         CHECK(tree.Remove(2));
         Test::CheckTree(tree);
@@ -86,7 +86,7 @@ namespace {
         CheckShape(tree, {{5, 1}, {7, 0}, {8, 1}});
     }
 
-    void OrderedInput() {
+    void InsertAscendingAndRemoveDescending() {
         Tree tree;
         for (int i = 0; i < 4096; ++i)
             CHECK(tree.Insert(i, -i));
@@ -105,7 +105,7 @@ namespace {
         Test::CheckTree(tree);
     }
 
-    void RandomOperations() {
+    void CompareRandomOperationsWithStdSet() {
         Tree tree;
         std::set<int> expected;
         std::mt19937 random(42);
@@ -129,7 +129,7 @@ namespace {
         CHECK(it == expected.end());
     }
 
-    void CopyAndMove() {
+    void CopyIndependenceAndMoveOwnership() {
         Tree source = MakeTree({{2, 2}, {1, 1}, {3, 3}});
         Tree copy(source);
         CHECK(copy == source && copy.ContainsSubtree(source));
@@ -155,7 +155,7 @@ namespace {
         Test::CheckTree(copy);
     }
 
-    void SuccessorKeepsRightChildAndValue() {
+    void RemovePreservesSuccessorAndRightChild() {
         auto tree = MakeTree({
             {8, 80}, {4, 40}, {14, 140}, {2, 20},
             {6, 60}, {10, 100}, {16, 160}, {11, 110}
@@ -169,14 +169,15 @@ namespace {
 
 }
 
-void RunBasicTests(Test::Runner& runner) {
-    runner.Run("Пустое дерево и дубликаты", EmptyAndDuplicate);
-    runner.Run("Четыре случая AVL-поворотов", FourRotations);
-    runner.Run("Удаление листа и узла с одним потомком", RemoveLeafAndOneChild);
-    runner.Run("Удаление узла с двумя потомками", RemoveTwoChildren);
-    runner.Run("Балансировка после удаления", DeleteRebalances);
-    runner.Run("Упорядоченный ввод и массовое удаление", OrderedInput);
-    runner.Run("Случайные операции против std::set", RandomOperations);
-    runner.Run("Копирование, перемещение и владение", CopyAndMove);
-    runner.Run("Сохранение значения и правого потомка преемника", SuccessorKeepsRightChildAndValue);
+void RunAVLTreeCoreTests(Test::Runner& runner) {
+    std::cout << "\n" << __FILE__ << " — Вставка, удаление и балансировка\n";
+    runner.Run("Insert и Remove — пустое дерево и повторный ключ", EmptyTreeAndDuplicateKey);
+    runner.Run("Insert — повороты LL, RR, LR и RL", InsertTriggersAllFourRotations);
+    runner.Run("Remove — лист и узел с одним ребёнком", RemoveLeafAndNodeWithOneChild);
+    runner.Run("Remove — корень с двумя детьми", RemoveRootWithTwoChildren);
+    runner.Run("Remove — одиночный и двойной повороты", RemoveTriggersSingleAndDoubleRotations);
+    runner.Run("Insert и Remove — 4096 ключей по порядку и удаление в обратном порядке", InsertAscendingAndRemoveDescending);
+    runner.Run("Insert, Remove и Contains — 5000 случайных операций со сверкой по std::set", CompareRandomOperationsWithStdSet);
+    runner.Run("Копирование и перемещение — независимость копии и состояние исходного дерева", CopyIndependenceAndMoveOwnership);
+    runner.Run("Remove — сохранение значения преемника и его правого ребёнка", RemovePreservesSuccessorAndRightChild);
 }
