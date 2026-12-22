@@ -25,8 +25,7 @@ namespace {
         auto tree = MakeTree({{2, 200}, {1, 1}, {3, 3}});
         const ICollection<Tree::Entry, int>& collection = tree;
         CHECK(collection.GetCount() == 3 && collection.Contains(3));
-        CHECK(collection.Get(1).key == 2 && collection.Get(1).value == 200);
-        THROWS(std::out_of_range, collection.Get(3));
+        CHECK(!collection.Contains(4));
 
         const IEnumerable<Tree::Entry>& enumerable = tree;
         auto iterator = enumerable.GetEnumerator();
@@ -54,12 +53,13 @@ namespace {
             return Tree::Entry{entry.key % 2, -entry.value};
         });
         CheckKeys(mapped, {0, 1});
-        CHECK(mapped.CheckInvariants());
+        Test::CheckTree(mapped);
         CHECK(*mapped.Find(0) == -20 && *mapped.Find(1) == -10);
 
         auto filtered = tree.Where([](const Tree::Entry& entry) { return entry.value >= 20; });
         CheckKeys(filtered, {2, 3});
-        CHECK(filtered.CheckInvariants() && *filtered.Find(3) == 30);
+        Test::CheckTree(filtered);
+        CHECK(*filtered.Find(3) == 30);
 
         auto joined = tree.Reduce([](const Tree::Entry& entry, std::string text) {
             return text + std::to_string(entry.value);
@@ -75,12 +75,15 @@ namespace {
         THROWS(std::runtime_error, tree.Map([](const Tree::Entry&) -> Tree::Entry {
             throw std::runtime_error("callback");
         }));
-        CHECK(tree.GetCount() == 3 && tree.CheckInvariants());
+        CHECK(tree.GetCount() == 3);
+        Test::CheckTree(tree);
     }
 
     void SubtreeShapeAndIndependence() {
         auto tree = MakeTree({{8, 8}, {4, 4}, {12, 12}, {6, 6}});
         auto branch = tree.GetSubtree(4);
+        CHECK(branch.GetCount() == 2);
+        Test::CheckTree(branch);
         Test::CheckShape(branch, {{4, 0}, {6, 1}});
         CHECK(tree.ContainsSubtree(branch));
         CHECK(tree.ContainsSubtree(tree) && tree.ContainsSubtree(Tree()));
@@ -91,7 +94,9 @@ namespace {
         THROWS(std::out_of_range, tree.GetSubtree(99));
 
         CHECK(branch.Remove(6) && branch.Insert(5, 50));
-        CHECK(tree.Contains(6) && !tree.Contains(5) && tree.CheckInvariants());
+        CHECK(branch.GetCount() == 2 && tree.GetCount() == 4);
+        CHECK(tree.Contains(6) && !tree.Contains(5));
+        Test::CheckTree(tree);
     }
 
     void EqualityAndMerge() {
@@ -102,7 +107,7 @@ namespace {
         CHECK(left != other && left != Tree());
         auto merged = left + other;
         CheckKeys(merged, {1, 2, 3});
-        CHECK(merged.CheckInvariants());
+        Test::CheckTree(merged);
         CHECK(*merged.Find(2) == 2 && *merged.Find(3) == 30);
         CHECK(left.GetCount() == 2 && other.GetCount() == 2);
     }
@@ -112,8 +117,9 @@ namespace {
         Catalog catalog;
         CHECK(catalog.Insert(10, "Ирина"));
         CHECK(catalog.Insert(5, "Андрей"));
-        CHECK(catalog.GetCount() == 2 && catalog.CheckInvariants());
-        CHECK(catalog.Get(0).key == 5 && catalog.Get(0).value == "Андрей");
+        CHECK(catalog.GetCount() == 2);
+        Test::CheckTree(catalog);
+        CHECK(catalog.Find(5) && *catalog.Find(5) == "Андрей");
         CHECK(*catalog.Find(10) == "Ирина");
         CHECK(!catalog.Insert(10, "Другое имя"));
         CHECK(catalog.Remove(10) && catalog.GetCount() == 1);
@@ -133,7 +139,8 @@ namespace {
         CHECK(tree.Insert(1, NonAssignable(10)));
         CHECK(tree.Insert(3, NonAssignable(30)));
         CHECK(tree.Remove(2));
-        CHECK(tree.Get(1).value.value == 30 && tree.CheckInvariants());
+        CHECK(tree.Find(3) && tree.Find(3)->value == 30);
+        Test::CheckTree(tree);
     }
 
     void MoveOnlyValueAndAccumulator() {
@@ -141,7 +148,8 @@ namespace {
         CHECK(tree.Insert("b", std::make_unique<int>(20)));
         CHECK(tree.Insert("a", std::make_unique<int>(10)));
         CHECK(tree.Insert("c", std::make_unique<int>(30)));
-        CHECK(tree.Remove("b") && tree.CheckInvariants());
+        CHECK(tree.Remove("b"));
+        Test::CheckTree(tree);
         CHECK(**tree.Find("c") == 30);
         auto sum = tree.Reduce([](const auto& entry, std::unique_ptr<int> result) {
             *result += *entry.value;
@@ -150,11 +158,25 @@ namespace {
         CHECK(*sum == 40);
     }
 
+    void TreeThroughCollection() {
+        Tree tree;
+        ICollection<Tree::Entry, int>& collection = tree;
+        CHECK(collection.Insert({4, 40}));
+        CHECK(!collection.Insert({4, 99}));
+        CHECK(collection.Contains(4) && collection.GetCount() == 1);
+        CHECK(tree.Find(4) && *tree.Find(4) == 40);
+        CHECK(collection.Remove(4));
+        CHECK(!collection.Remove(4));
+        CHECK(collection.GetCount() == 0);
+        Test::CheckTree(tree);
+    }
+
 }
 
 void RunOperationTests(Test::Runner& runner) {
     runner.Run("Обход ЛКП", InOrderTraversal);
     runner.Run("Интерфейсы коллекции и перечислителя", InterfacesAndEnumerator);
+    runner.Run("Вставка и удаление в дереве через ICollection", TreeThroughCollection);
     runner.Run("Map, Where и Reduce", FunctionalOperations);
     runner.Run("Форма и независимость поддерева", SubtreeShapeAndIndependence);
     runner.Run("Сравнение и слияние", EqualityAndMerge);

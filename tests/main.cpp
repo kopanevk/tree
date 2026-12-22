@@ -1,4 +1,6 @@
 #include "Tests.h"
+#include <algorithm>
+#include <cstdlib>
 
 void Test::Check(bool condition, const char* expression, const char* file, int line) {
     if (!condition) {
@@ -31,6 +33,19 @@ void Test::CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> exp
         ++item;
     });
     CHECK(item == expected.end());
+}
+
+int Test::CheckBalance(std::span<const int> depths, int depth) {
+    if (depths.empty())
+        return 0;
+    // В ЛКП корень ветви имеет наименьшую глубину и разделяет левую и правую части.
+    auto root = std::min_element(depths.begin(), depths.end());
+    CHECK(*root == depth);
+    auto index = root - depths.begin();
+    int left = CheckBalance(depths.first(index), depth + 1);
+    int right = CheckBalance(depths.subspan(index + 1), depth + 1);
+    CHECK(std::abs(left - right) <= 1);
+    return 1 + std::max(left, right);
 }
 
 void Test::Runner::Run(const char* name, void (*test)()) {

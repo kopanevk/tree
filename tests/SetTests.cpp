@@ -6,6 +6,17 @@
 namespace {
     using Test::MakeArray;
 
+    void SetThroughCollection() {
+        Set<int> values;
+        ICollection<int>& collection = values;
+        CHECK(collection.Insert(4));
+        CHECK(!collection.Insert(4));
+        CHECK(collection.Contains(4) && collection.GetCount() == 1);
+        CHECK(collection.Remove(4));
+        CHECK(!collection.Remove(4));
+        CHECK(!values.Contains(4) && values.GetCount() == 0);
+    }
+
     void BasicOperations() {
         const auto input = MakeArray<std::string>({"яблоко", "груша", "яблоко"});
         Set<std::string> values(input);
@@ -75,6 +86,7 @@ namespace {
 }
 
 void RunSetTests(Test::Runner& runner) {
+    runner.Run("Вставка и удаление в множестве через ICollection", SetThroughCollection);
     runner.Run("Вставка, поиск и удаление в множестве", BasicOperations);
     runner.Run("Объединение, пересечение, разность и включение", SetAlgebra);
     runner.Run("Эквивалентность элементов множества по порядку", EquivalenceByOrdering);

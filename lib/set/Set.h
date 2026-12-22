@@ -1,11 +1,12 @@
 #pragma once
 
 #include "../containers/DynamicArray.h"
+#include "../interfaces/ICollection.h"
 #include "../tree/AVLTree.h"
 #include <cstddef>
 
 template <class T>
-class Set {
+class Set : public ICollection<T> {
 private:
     struct EmptyValue {};
 
@@ -18,10 +19,10 @@ public:
     Set() = default;
     explicit Set(const DynamicArray<T>& items);
 
-    bool Insert(T value);
-    bool Remove(const T& value);
-    bool Contains(const T& value) const;
-    std::size_t GetCount() const noexcept;
+    bool Insert(T value) override;
+    bool Remove(const T& value) override;
+    bool Contains(const T& value) const override;
+    std::size_t GetCount() const noexcept override;
 
     Set Union(const Set& other) const;
     Set Intersection(const Set& other) const;

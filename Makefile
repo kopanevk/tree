@@ -2,7 +2,7 @@ CXX = c++
 PYTHON = python3
 PLOT_PYTHON = $(PYTHON)
 CPPFLAGS += -Ilib
-CXXFLAGS = -std=c++17 -Wall -Wextra -Wpedantic -g
+CXXFLAGS = -std=c++20 -Wall -Wextra -Wpedantic -g
 RELEASE_FLAGS = $(CXXFLAGS) -O3 -DNDEBUG
 SANITIZERS = address,undefined
 SANITIZER_FLAGS = -O1 -fsanitize=$(SANITIZERS) -fno-sanitize-recover=all -fno-omit-frame-pointer

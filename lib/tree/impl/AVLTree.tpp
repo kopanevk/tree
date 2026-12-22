@@ -1,45 +1,53 @@
 #include <stdexcept>
 #include <type_traits>
 
-template <class K, class V>
-AVLTree<K, V>::AVLTree(const AVLTree& other)
-    : root_(Clone(other.root_.get())) {
+template <LessComparableKey K, class V>
+AVLTree<K, V>::AVLTree(const AVLTree& other) {
+    root_ = Clone(other.root_.get(), count_);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
+AVLTree<K, V>::AVLTree(AVLTree&& other) noexcept
+    : root_(std::move(other.root_)), count_(std::exchange(other.count_, 0)) {
+}
+
+template <LessComparableKey K, class V>
 AVLTree<K, V>& AVLTree<K, V>::operator=(const AVLTree& other) {
     if (this != &other)
-        root_ = Clone(other.root_.get());
+        *this = AVLTree(other);
     return *this;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
+AVLTree<K, V>& AVLTree<K, V>::operator=(AVLTree&& other) noexcept {
+    if (this != &other) {
+        root_ = std::move(other.root_);
+        count_ = std::exchange(other.count_, 0);
+    }
+    return *this;
+}
+
+template <LessComparableKey K, class V>
 int AVLTree<K, V>::Height(const Node* node) noexcept {
     return node == nullptr ? 0 : node->height;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 int AVLTree<K, V>::HeightFromChildren(int leftHeight, int rightHeight) noexcept {
     return 1 + (leftHeight > rightHeight ? leftHeight : rightHeight);
 }
 
-template <class K, class V>
-std::size_t AVLTree<K, V>::Size(const Node* node) noexcept {
-    return node == nullptr ? 0 : node->size;
-}
-
-template <class K, class V>
+template <LessComparableKey K, class V>
 int AVLTree<K, V>::Balance(const Node& node) noexcept {
     return Height(node.left.get()) - Height(node.right.get());
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::Update(Node& node) noexcept {
     node.height = HeightFromChildren(Height(node.left.get()), Height(node.right.get()));
-    node.size = 1 + Size(node.left.get()) + Size(node.right.get());
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::RotateLeft(NodePtr& node) noexcept {
     NodePtr root = std::move(node->right);
     node->right = std::move(root->left);
@@ -49,7 +57,7 @@ void AVLTree<K, V>::RotateLeft(NodePtr& node) noexcept {
     node = std::move(root);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::RotateRight(NodePtr& node) noexcept {
     NodePtr root = std::move(node->left);
     node->left = std::move(root->right);
@@ -59,7 +67,7 @@ void AVLTree<K, V>::RotateRight(NodePtr& node) noexcept {
     node = std::move(root);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::Rebalance(NodePtr& node) noexcept {
     Update(*node);
     int balance = Balance(*node);
@@ -74,20 +82,23 @@ void AVLTree<K, V>::Rebalance(NodePtr& node) noexcept {
     }
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::Insert(K key, V value) {
     return Insert({std::move(key), std::move(value)});
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::Insert(Entry entry) {
-    return InsertInto(root_, entry);
+    if (!InsertInto(root_, entry))
+        return false;
+    ++count_;
+    return true;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::InsertInto(NodePtr& node, Entry& item) {
     if (!node) {
-        node = std::make_unique<Node>(Node{std::move(item)});
+        node = std::make_unique<Node>(std::move(item));
         return true;
     }
 
@@ -104,12 +115,15 @@ bool AVLTree<K, V>::InsertInto(NodePtr& node, Entry& item) {
     return inserted;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::Remove(const K& key) {
-    return RemoveFrom(root_, key);
+    if (!RemoveFrom(root_, key))
+        return false;
+    --count_;
+    return true;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::RemoveFrom(NodePtr& node, const K& key) {
     if (!node)
         return false;
@@ -137,7 +151,7 @@ bool AVLTree<K, V>::RemoveFrom(NodePtr& node, const K& key) {
     return removed;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 typename AVLTree<K, V>::NodePtr AVLTree<K, V>::DetachMin(NodePtr& node) noexcept {
     if (!node->left) {
         NodePtr minimum = std::move(node);
@@ -149,18 +163,18 @@ typename AVLTree<K, V>::NodePtr AVLTree<K, V>::DetachMin(NodePtr& node) noexcept
     return minimum;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 const V* AVLTree<K, V>::Find(const K& key) const {
     const Node* node = FindNode(key);
     return node == nullptr ? nullptr : std::addressof(node->data.value);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::Contains(const K& key) const {
     return FindNode(key) != nullptr;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 const typename AVLTree<K, V>::Node* AVLTree<K, V>::FindNode(const K& key) const {
     const Node* node = root_.get();
     while (node != nullptr) {
@@ -174,84 +188,65 @@ const typename AVLTree<K, V>::Node* AVLTree<K, V>::FindNode(const K& key) const 
     return nullptr;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 std::size_t AVLTree<K, V>::GetCount() const noexcept {
-    return Size(root_.get());
+    return count_;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 int AVLTree<K, V>::GetHeight() const noexcept {
     return Height(root_.get());
 }
 
-template <class K, class V>
-const typename AVLTree<K, V>::Entry& AVLTree<K, V>::Get(std::size_t index) const {
-    if (index >= GetCount())
-        throw std::out_of_range("Позиция за пределами дерева");
-
-    const Node* node = root_.get();
-    for (;;) {
-        std::size_t leftSize = Size(node->left.get());
-        if (index == leftSize)
-            return node->data;
-        if (index < leftSize) {
-            node = node->left.get();
-        } else {
-            index -= leftSize + 1;
-            node = node->right.get();
-        }
-    }
-}
-
 // Обход ЛКП: левое поддерево, корень, правое поддерево.
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 AVLTree<K, V>::TreeEnumerator::TreeEnumerator(const Node* root)
     : root_(root), stack_(Height(root)) {
     Reset();
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::TreeEnumerator::PushLeft(const Node* node, int depth) {
     while (node != nullptr) {
-        stack_[count_++] = {node, depth};
+        stack_[stackSize_++] = {node, depth};
         node = node->left.get();
         ++depth;
     }
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::TreeEnumerator::MoveNext() {
-    if (count_ == 0) {
+    if (stackSize_ == 0) {
         current_ = {};
         return false;
     }
 
-    current_ = stack_[--count_];
+    current_ = stack_[--stackSize_];
     PushLeft(current_.node->right.get(), current_.depth + 1);
     return true;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 auto AVLTree<K, V>::TreeEnumerator::GetCurrent() const -> const Entry& {
     if (current_.node == nullptr)
         throw std::out_of_range("Перечислитель вне диапазона");
     return current_.node->data;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 void AVLTree<K, V>::TreeEnumerator::Reset() {
     current_ = {};
-    count_ = 0;
+    stackSize_ = 0;
     PushLeft(root_, 0);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<Entry>> {
     return std::make_unique<TreeEnumerator>(root_.get());
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 template <class Function>
 void AVLTree<K, V>::ForEach(Function function) const {
     TreeEnumerator iterator(root_.get());
@@ -263,12 +258,12 @@ void AVLTree<K, V>::ForEach(Function function) const {
     }
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::SameKey(const K& left, const K& right) {
     return !(left < right) && !(right < left);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::SameShape(const Node* left, const Node* right) const {
     if (left == nullptr || right == nullptr)
         return left == right;
@@ -277,59 +272,36 @@ bool AVLTree<K, V>::SameShape(const Node* left, const Node* right) const {
            SameShape(left->right.get(), right->right.get());
 }
 
-template <class K, class V>
-typename AVLTree<K, V>::NodePtr AVLTree<K, V>::Clone(const Node* node) {
+template <LessComparableKey K, class V>
+typename AVLTree<K, V>::NodePtr AVLTree<K, V>::Clone(const Node* node, std::size_t& count) {
     if (node == nullptr)
         return nullptr;
-    NodePtr copy = std::make_unique<Node>(Node{node->data});
-    copy->left = Clone(node->left.get());
-    copy->right = Clone(node->right.get());
+    NodePtr copy = std::make_unique<Node>(node->data);
+    copy->left = Clone(node->left.get(), count);
+    copy->right = Clone(node->right.get(), count);
     Update(*copy);
+    ++count;
     return copy;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 AVLTree<K, V> AVLTree<K, V>::GetSubtree(const K& key) const {
     const Node* node = FindNode(key);
     if (node == nullptr)
         throw std::out_of_range("Корень поддерева не найден");
     AVLTree result;
-    result.root_ = Clone(node);
+    result.root_ = Clone(node, result.count_);
     return result;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::ContainsSubtree(const AVLTree& other) const {
     if (!other.root_)
         return true;
     return SameShape(FindNode(other.root_->data.key), other.root_.get());
 }
 
-template <class K, class V>
-bool AVLTree<K, V>::IsWithin(const K& key, const K* lower, const K* upper) const {
-    return (lower == nullptr || *lower < key) &&
-           (upper == nullptr || key < *upper);
-}
-
-template <class K, class V>
-bool AVLTree<K, V>::IsValid(const Node* node, const K* lower, const K* upper) const {
-    if (node == nullptr)
-        return true;
-    int balance = Balance(*node);
-    return IsWithin(node->data.key, lower, upper) &&
-           node->height == HeightFromChildren(Height(node->left.get()), Height(node->right.get())) &&
-           node->size == 1 + Size(node->left.get()) + Size(node->right.get()) &&
-           balance >= -1 && balance <= 1 &&
-           IsValid(node->left.get(), lower, std::addressof(node->data.key)) &&
-           IsValid(node->right.get(), std::addressof(node->data.key), upper);
-}
-
-template <class K, class V>
-bool AVLTree<K, V>::CheckInvariants() const {
-    return IsValid(root_.get(), nullptr, nullptr);
-}
-
-template <class K, class V>
+template <LessComparableKey K, class V>
 template <class Function>
 AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
     AVLTree result;
@@ -337,7 +309,7 @@ AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
     return result;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 template <class Predicate>
 AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
     AVLTree result;
@@ -348,7 +320,7 @@ AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
     return result;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 template <class Accumulator, class Function>
 Accumulator AVLTree<K, V>::Reduce(Function function, Accumulator initial) const {
     ForEach([&](const Entry& item) {
@@ -357,7 +329,7 @@ Accumulator AVLTree<K, V>::Reduce(Function function, Accumulator initial) const 
     return initial;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::operator==(const AVLTree& other) const {
     if (GetCount() != other.GetCount())
         return false;
@@ -371,12 +343,12 @@ bool AVLTree<K, V>::operator==(const AVLTree& other) const {
     return true;
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 bool AVLTree<K, V>::operator!=(const AVLTree& other) const {
     return !(*this == other);
 }
 
-template <class K, class V>
+template <LessComparableKey K, class V>
 AVLTree<K, V> AVLTree<K, V>::operator+(const AVLTree& other) const {
     AVLTree result(*this);
     other.ForEach([&](const Entry& item) { result.Insert(item); });

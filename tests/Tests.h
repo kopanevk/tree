@@ -5,6 +5,7 @@
 #include <exception>
 #include <initializer_list>
 #include <iostream>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
@@ -20,6 +21,7 @@ namespace Test {
         int depth;
     };
     void CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> expected);
+    int CheckBalance(std::span<const int> depths, int depth);
 
     template <class T>
     DynamicArray<T> MakeArray(std::initializer_list<T> items);
