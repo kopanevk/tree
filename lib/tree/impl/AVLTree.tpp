@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <stdexcept>
-#include <type_traits>
 
 template <LessComparableKey K, class V>
 AVLTree<K, V>::AVLTree(const AVLTree& other) {
@@ -239,15 +238,17 @@ auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<KeyValu
 }
 
 template <LessComparableKey K, class V>
-template <class Function>
-void AVLTree<K, V>::ForEach(Function function) const {
+void AVLTree<K, V>::ForEach(const std::function<void(const KeyValue&)>& action) const {
     TreeEnumerator iterator(root_.get());
-    while (iterator.MoveNext()) {
-        if constexpr (std::is_invocable_v<Function&, const KeyValue&>)
-            function(iterator.GetCurrent());
-        else
-            function(iterator.GetCurrent(), iterator.GetDepth());
-    }
+    while (iterator.MoveNext())
+        action(iterator.GetCurrent());
+}
+
+template <LessComparableKey K, class V>
+void AVLTree<K, V>::ForEach(const std::function<void(const KeyValue&, int)>& action) const {
+    TreeEnumerator iterator(root_.get());
+    while (iterator.MoveNext())
+        action(iterator.GetCurrent(), iterator.GetDepth());
 }
 
 template <LessComparableKey K, class V>
@@ -294,8 +295,7 @@ bool AVLTree<K, V>::ContainsSubtree(const AVLTree& other) const {
 }
 
 template <LessComparableKey K, class V>
-template <class Function>
-AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
+AVLTree<K, V> AVLTree<K, V>::Map(const std::function<KeyValue(const KeyValue&)>& function) const {
     AVLTree result;
     ForEach([&](const KeyValue& item) {
         KeyValue mapped = function(item);
@@ -305,8 +305,7 @@ AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
 }
 
 template <LessComparableKey K, class V>
-template <class Predicate>
-AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
+AVLTree<K, V> AVLTree<K, V>::Where(const std::function<bool(const KeyValue&)>& predicate) const {
     AVLTree result;
     ForEach([&](const KeyValue& item) {
         if (predicate(item))
@@ -316,8 +315,9 @@ AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
 }
 
 template <LessComparableKey K, class V>
-template <class Accumulator, class Function>
-Accumulator AVLTree<K, V>::Reduce(Function function, Accumulator initial) const {
+template <class A>
+A AVLTree<K, V>::Reduce(const std::type_identity_t<std::function<A(const KeyValue&, A)>>& function,
+                        A initial) const {
     ForEach([&](const KeyValue& item) {
         initial = function(item, std::move(initial));
     });

@@ -4,6 +4,8 @@
 #include "../interfaces/ICollection.h"
 #include "../tree/AVLTree.h"
 #include <cstddef>
+#include <functional>
+#include <type_traits>
 
 template <class T>
 class Set : public ICollection<T> {
@@ -31,17 +33,16 @@ public:
     bool operator==(const Set& other) const;
     bool operator!=(const Set& other) const;
 
-    template <class Action>
-    void ForEach(Action action) const;
+    void ForEach(const std::function<void(const T&)>& action) const;
 
-    template <class Function>
-    auto Map(Function function) const;
+    template <class U>
+    Set<U> Map(const std::function<U(const T&)>& function) const;
 
-    template <class Predicate>
-    Set Where(Predicate predicate) const;
+    Set Where(const std::function<bool(const T&)>& predicate) const;
 
-    template <class Accumulator, class Function>
-    Accumulator Reduce(Function function, Accumulator initial) const;
+    template <class A>
+    A Reduce(const std::type_identity_t<std::function<A(const T&, A)>>& function,
+             A initial) const;
 };
 
 #include "impl/Set.tpp"

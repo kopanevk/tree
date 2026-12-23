@@ -1,4 +1,3 @@
-#include <type_traits>
 #include <utility>
 
 template <class T>
@@ -70,30 +69,28 @@ bool Set<T>::operator!=(const Set& other) const {
 }
 
 template <class T>
-template <class Action>
-void Set<T>::ForEach(Action action) const {
+void Set<T>::ForEach(const std::function<void(const T&)>& action) const {
     tree_.ForEach([&](const auto& entry) { action(entry.key); });
 }
 
 template <class T>
-template <class Function>
-auto Set<T>::Map(Function function) const {
-    using Result = std::decay_t<decltype(function(std::declval<const T&>()))>;
-    Set<Result> result;
+template <class U>
+Set<U> Set<T>::Map(const std::function<U(const T&)>& function) const {
+    Set<U> result;
     ForEach([&](const T& value) { result.Insert(function(value)); });
     return result;
 }
 
 template <class T>
-template <class Predicate>
-Set<T> Set<T>::Where(Predicate predicate) const {
+Set<T> Set<T>::Where(const std::function<bool(const T&)>& predicate) const {
     return Set(tree_.Where([&](const auto& entry) { return predicate(entry.key); }));
 }
 
 template <class T>
-template <class Accumulator, class Function>
-Accumulator Set<T>::Reduce(Function function, Accumulator initial) const {
-    return tree_.Reduce([&](const auto& entry, Accumulator&& accumulated) {
+template <class A>
+A Set<T>::Reduce(const std::type_identity_t<std::function<A(const T&, A)>>& function,
+                 A initial) const {
+    return tree_.Reduce([&](const auto& entry, A&& accumulated) {
         return function(entry.key, std::move(accumulated));
     }, std::move(initial));
 }

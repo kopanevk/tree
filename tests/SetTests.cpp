@@ -85,7 +85,7 @@ namespace {
 
     void MapToStringsFilterAndReduceSet() {
         const Set<int> values(MakeArray<int>({3, 1, 2}));
-        auto mapped = values.Map([](int value) { return std::to_string(value % 2); });
+        auto mapped = values.Map<std::string>([](int value) { return std::to_string(value % 2); });
         CHECK(mapped == Set<std::string>(MakeArray<std::string>({"0", "1"})));
         CHECK(values.Where([](int value) { return value > 1; }) == Set<int>(MakeArray<int>({2, 3})));
         CHECK(values.Where([](int) { return false; }).GetCount() == 0);

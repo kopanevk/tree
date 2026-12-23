@@ -4,7 +4,9 @@
 #include "../interfaces/IEnumerator.h"
 #include <concepts>
 #include <cstddef>
+#include <functional>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 template <class K>
@@ -65,15 +67,16 @@ public:
     std::unique_ptr<IEnumerator<KeyValue>> GetEnumerator() const;
 
     // ЛКП. Обработчик принимает запись и, при необходимости, глубину узла.
-    template <class Function>
-    void ForEach(Function function) const;
+    void ForEach(const std::function<void(const KeyValue&)>& action) const;
+    void ForEach(const std::function<void(const KeyValue&, int)>& action) const;
 
-    template <class Function>
-    AVLTree Map(Function function) const;
-    template <class Predicate>
-    AVLTree Where(Predicate predicate) const;
-    template <class Accumulator, class Function>
-    Accumulator Reduce(Function function, Accumulator initial) const;
+    AVLTree Map(const std::function<KeyValue(const KeyValue&)>& function) const;
+    AVLTree Where(const std::function<bool(const KeyValue&)>& predicate) const;
+
+    // Тип A выводится из initial, затем лямбда преобразуется в std::function.
+    template <class A>
+    A Reduce(const std::type_identity_t<std::function<A(const KeyValue&, A)>>& function,
+             A initial) const;
 
     AVLTree GetSubtree(const K& key) const;
     bool ContainsSubtree(const AVLTree& other) const;
