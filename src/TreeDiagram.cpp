@@ -1,5 +1,4 @@
-#include "Console.h"
-#include "tree/AVLTree.h"
+#include "TreeDiagram.h"
 #include <limits>
 #include <ostream>
 #include <stdexcept>

@@ -331,7 +331,9 @@ bool AVLTree<K, V>::operator==(const AVLTree& other) const {
 
     TreeEnumerator left(root_.get());
     TreeEnumerator right(other.root_.get());
-    while (left.MoveNext() && right.MoveNext()) {
+    // Размеры равны, поэтому на каждый узел слева есть узел справа.
+    while (left.MoveNext()) {
+        right.MoveNext();
         if (!SameKey(left.GetCurrent().key, right.GetCurrent().key))
             return false;
     }

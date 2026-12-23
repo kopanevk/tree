@@ -1,56 +1,30 @@
 #pragma once
 
-#include "containers/DynamicArray.h"
-#include "tree/AVLTree.h"
-#include <exception>
-#include <initializer_list>
 #include <iostream>
-#include <span>
 #include <stdexcept>
-#include <string>
 #include <typeinfo>
 
-namespace Test {
-    using IntTree = AVLTree<int, int>;
+void check(const char* name, bool passed, const char* expression, const char* file, int line);
 
-    IntTree MakeTree(std::initializer_list<IntTree::KeyValue> entries);
-    void CheckKeys(const IntTree& tree, std::initializer_list<int> expected);
+#define SUITE(name) (std::cout << "\n=== " << name << " ===\n")
+#define CHECK(name, expression) check(name, (expression), #expression, __FILE__, __LINE__)
 
-    struct KeyAtDepth {
-        int key;
-        int depth;
-    };
-    void CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> expected);
-    int CheckBalance(std::span<const int> depths, int depth);
-
-    template <class T>
-    DynamicArray<T> MakeArray(std::initializer_list<T> items);
-
-    class Runner {
-    private:
-        int passed_ = 0;
-        int failed_ = 0;
-
-    public:
-        void Run(const char* name, void (*test)());
-        int Report() const;
-    };
-
-    void Check(bool condition, const char* expression, const char* file, int line);
-
-    template <class Exception, class Action>
-    void Throws(Action action, const char* expression, const char* file, int line);
+template <class Exception, class Action>
+bool throwsExactly(Action action) {
+    try {
+        action();
+    } catch (const Exception& error) {
+        return typeid(error) == typeid(Exception);
+    } catch (...) {
+        return false;
+    }
+    return false;
 }
 
-// Sequence<int>* array = ((Sequence<int>*) new ArraySequence<int>{....});
+#define CHECK_THROWS(name, exception, expression) \
+    check(name, throwsExactly<exception>([&] { (void)(expression); }), \
+          #expression " -> " #exception, __FILE__, __LINE__)
 
-// [] () {}
-#define CHECK(expression) Test::Check(bool(expression), #expression, __FILE__, __LINE__)
-#define THROWS(exception, expression) \
-    Test::Throws<exception>([&] { (void)(expression); }, #expression, __FILE__, __LINE__)
-
-void RunAVLTreeCoreTests(Test::Runner& runner);
-void RunAVLTreeOperationsTests(Test::Runner& runner);
-void RunSetTests(Test::Runner& runner);
-
-#include "Tests.tpp"
+void test_AVLTree();
+void test_Set();
+void test_DynamicArray();
