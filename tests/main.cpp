@@ -9,10 +9,10 @@ void Test::Check(bool condition, const char* expression, const char* file, int l
     }
 }
 
-Test::IntTree Test::MakeTree(std::initializer_list<IntTree::Entry> entries) {
+Test::IntTree Test::MakeTree(std::initializer_list<IntTree::KeyValue> entries) {
     IntTree tree;
     for (const auto& entry : entries)
-        CHECK(tree.Insert(entry));
+        CHECK(tree.Insert(entry.key, entry.value));
     return tree;
 }
 
@@ -27,7 +27,7 @@ void Test::CheckKeys(const IntTree& tree, std::initializer_list<int> expected) {
 
 void Test::CheckShape(const IntTree& tree, std::initializer_list<KeyAtDepth> expected) {
     auto item = expected.begin();
-    tree.ForEach([&](const IntTree::Entry& entry, int depth) {
+    tree.ForEach([&](const IntTree::KeyValue& entry, int depth) {
         CHECK(item != expected.end());
         CHECK(entry.key == item->key && depth == item->depth);
         ++item;

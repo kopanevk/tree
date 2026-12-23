@@ -80,11 +80,7 @@ void AVLTree<K, V>::Rebalance(NodePtr& node) noexcept {
 
 template <LessComparableKey K, class V>
 bool AVLTree<K, V>::Insert(K key, V value) {
-    return Insert({std::move(key), std::move(value)});
-}
-
-template <LessComparableKey K, class V>
-bool AVLTree<K, V>::Insert(Entry entry) {
+    KeyValue entry{std::move(key), std::move(value)};
     if (!InsertInto(root_, entry))
         return false;
     ++count_;
@@ -92,7 +88,7 @@ bool AVLTree<K, V>::Insert(Entry entry) {
 }
 
 template <LessComparableKey K, class V>
-bool AVLTree<K, V>::InsertInto(NodePtr& node, Entry& item) {
+bool AVLTree<K, V>::InsertInto(NodePtr& node, KeyValue& item) {
     if (!node) {
         node = std::make_unique<Node>(std::move(item));
         return true;
@@ -224,7 +220,7 @@ bool AVLTree<K, V>::TreeEnumerator::MoveNext() {
 }
 
 template <LessComparableKey K, class V>
-auto AVLTree<K, V>::TreeEnumerator::GetCurrent() const -> const Entry& {
+auto AVLTree<K, V>::TreeEnumerator::GetCurrent() const -> const KeyValue& {
     if (current_.node == nullptr)
         throw std::out_of_range("Перечислитель вне диапазона");
     return current_.node->data;
@@ -238,7 +234,7 @@ void AVLTree<K, V>::TreeEnumerator::Reset() {
 }
 
 template <LessComparableKey K, class V>
-auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<Entry>> {
+auto AVLTree<K, V>::GetEnumerator() const -> std::unique_ptr<IEnumerator<KeyValue>> {
     return std::make_unique<TreeEnumerator>(root_.get());
 }
 
@@ -247,7 +243,7 @@ template <class Function>
 void AVLTree<K, V>::ForEach(Function function) const {
     TreeEnumerator iterator(root_.get());
     while (iterator.MoveNext()) {
-        if constexpr (std::is_invocable_v<Function&, const Entry&>)
+        if constexpr (std::is_invocable_v<Function&, const KeyValue&>)
             function(iterator.GetCurrent());
         else
             function(iterator.GetCurrent(), iterator.GetDepth());
@@ -301,7 +297,10 @@ template <LessComparableKey K, class V>
 template <class Function>
 AVLTree<K, V> AVLTree<K, V>::Map(Function function) const {
     AVLTree result;
-    ForEach([&](const Entry& item) { result.Insert(function(item)); });
+    ForEach([&](const KeyValue& item) {
+        KeyValue mapped = function(item);
+        result.Insert(std::move(mapped.key), std::move(mapped.value));
+    });
     return result;
 }
 
@@ -309,9 +308,9 @@ template <LessComparableKey K, class V>
 template <class Predicate>
 AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
     AVLTree result;
-    ForEach([&](const Entry& item) {
+    ForEach([&](const KeyValue& item) {
         if (predicate(item))
-            result.Insert(item);
+            result.Insert(item.key, item.value);
     });
     return result;
 }
@@ -319,7 +318,7 @@ AVLTree<K, V> AVLTree<K, V>::Where(Predicate predicate) const {
 template <LessComparableKey K, class V>
 template <class Accumulator, class Function>
 Accumulator AVLTree<K, V>::Reduce(Function function, Accumulator initial) const {
-    ForEach([&](const Entry& item) {
+    ForEach([&](const KeyValue& item) {
         initial = function(item, std::move(initial));
     });
     return initial;
@@ -347,6 +346,6 @@ bool AVLTree<K, V>::operator!=(const AVLTree& other) const {
 template <LessComparableKey K, class V>
 AVLTree<K, V> AVLTree<K, V>::operator+(const AVLTree& other) const {
     AVLTree result(*this);
-    other.ForEach([&](const Entry& item) { result.Insert(item); });
+    other.ForEach([&](const KeyValue& item) { result.Insert(item.key, item.value); });
     return result;
 }

@@ -29,7 +29,7 @@ void WriteTreeDiagram(std::ostream& output, const AVLTree<int, int>& tree) {
 
     // Заполняем строки снизу вверх, чтобы большие ключи оказались выше.
     int nextRow = rows.GetSize();
-    tree.ForEach([&](const KeyValue<int, int>& entry, int depth) {
+    tree.ForEach([&](const AVLTree<int, int>::KeyValue& entry, int depth) {
         int index = --nextRow;
         Row& row = rows[index];
         row.label = std::to_string(entry.key) + '=' + std::to_string(entry.value);

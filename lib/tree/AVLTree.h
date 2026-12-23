@@ -1,19 +1,11 @@
 #pragma once
 
 #include "../containers/DynamicArray.h"
-#include "../interfaces/ICollection.h"
-#include "../interfaces/IEnumerable.h"
 #include "../interfaces/IEnumerator.h"
 #include <concepts>
 #include <cstddef>
 #include <memory>
 #include <utility>
-
-template <class K, class V>
-struct KeyValue {
-    K key;
-    V value;
-};
 
 template <class K>
 concept LessComparableKey = requires(const K& a, const K& b) {
@@ -21,14 +13,16 @@ concept LessComparableKey = requires(const K& a, const K& b) {
 };
 
 template <LessComparableKey K, class V>
-class AVLTree : public ICollection<KeyValue<K, V>, K>,
-                public IEnumerable<KeyValue<K, V>> {
+class AVLTree {
 public:
-    using Entry = KeyValue<K, V>;
+    struct KeyValue {
+        K key;
+        V value;
+    };
 
 private:
     struct Node {
-        Entry data;
+        KeyValue data;
         int height = 1;
         std::unique_ptr<Node> left;
         std::unique_ptr<Node> right;
@@ -38,7 +32,7 @@ private:
     NodePtr root_;
     std::size_t count_ = 0;
 
-    bool InsertInto(NodePtr& node, Entry& item);
+    bool InsertInto(NodePtr& node, KeyValue& item);
     bool RemoveFrom(NodePtr& node, const K& key);
     const Node* FindNode(const K& key) const;
     static bool SameKey(const K& left, const K& right);
@@ -61,15 +55,14 @@ public:
     AVLTree& operator=(AVLTree&& other) noexcept;
 
     bool Insert(K key, V value);
-    bool Insert(Entry entry) override;
-    bool Remove(const K& key) override;
+    bool Remove(const K& key);
     const V* Find(const K& key) const;
-    bool Contains(const K& key) const override;
+    bool Contains(const K& key) const;
 
-    std::size_t GetCount() const noexcept override;
+    std::size_t GetCount() const noexcept;
     int GetHeight() const noexcept;
 
-    std::unique_ptr<IEnumerator<Entry>> GetEnumerator() const override;
+    std::unique_ptr<IEnumerator<KeyValue>> GetEnumerator() const;
 
     // ЛКП. Обработчик принимает запись и, при необходимости, глубину узла.
     template <class Function>
@@ -90,7 +83,7 @@ public:
     AVLTree operator+(const AVLTree& other) const;
 
 private:
-    class TreeEnumerator : public IEnumerator<Entry> {
+    class TreeEnumerator : public IEnumerator<KeyValue> {
     private:
         struct Frame {
             const Node* node;
@@ -109,7 +102,7 @@ private:
 
         int GetDepth() const { return current_.depth; }
         bool MoveNext() override;
-        const Entry& GetCurrent() const override;
+        const KeyValue& GetCurrent() const override;
         void Reset() override;
     };
 };

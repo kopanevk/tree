@@ -6,7 +6,7 @@
 
 | Каталог | Содержимое |
 |---|---|
-| [lib/tree](lib/tree) | `AVLTree<K, V>`, записи `KeyValue<K, V>`, перечислитель и операции над поддеревьями |
+| [lib/tree](lib/tree) | `AVLTree<K, V>`, вложенный тип записи `KeyValue`, перечислитель и операции над поддеревьями |
 | [lib/set](lib/set) | `Set<T>` на базе AVL-дерева |
 | [lib/containers](lib/containers) | `DynamicArray` из SmartPointers |
 | [lib/interfaces](lib/interfaces) | Интерфейсы коллекции и перечислителя |
@@ -35,7 +35,7 @@ make clean           # очистка локальной сборки
 |---|---|
 | Вставка, удаление, повороты, баланс, копирование и сравнение со `std::set` | [AVLTreeCoreTests.cpp](tests/AVLTreeCoreTests.cpp) |
 | Обход, перечислитель, `Map`, `Where`, `Reduce`, поддеревья и слияние | [AVLTreeOperationsTests.cpp](tests/AVLTreeOperationsTests.cpp) |
-| Множества, дубликаты, объединение, пересечение, разность и включение | [SetTests.cpp](tests/SetTests.cpp) |
+| Множества, `ICollection`, обход, дубликаты и операции над множествами | [SetTests.cpp](tests/SetTests.cpp) |
 | Команды меню, ввод с ошибками и схема дерева | [ConsoleTests.py](tests/ConsoleTests.py) |
 
 Точка входа C++-тестов — [tests/main.cpp](tests/main.cpp). Точка входа программы — [src/console/main.cpp](src/console/main.cpp).
@@ -61,7 +61,9 @@ make clean           # очистка локальной сборки
 
 `DynamicArray` взят из SmartPointers и владеет буфером через `std::unique_ptr<T[]>`. Он хранит стек перечислителя, списки чисел и входные данные замеров.
 
-`ICollection<T, TKey>` задаёт четыре операции — `Insert`, `Remove`, `Contains` и `GetCount`. Через этот интерфейс в дерево вставляют запись и удаляют её по ключу. У множества элемент сам служит ключом, поэтому `Set<T>` наследует `ICollection<T>`. В обеих структурах вставка дубликата и удаление отсутствующего ключа возвращают `false`.
+`Set<T>` реализует `ICollection<T>` с операциями `Insert`, `Remove`, `Contains` и `GetCount`. Для обхода `Set::ForEach` вызывает `ForEach` внутреннего дерева и передаёт обработчику только ключ записи.
+
+`AVLTree<K, V>` — самостоятельный класс. Вставка принимает ключ и значение отдельными аргументами. Метод `GetEnumerator()` возвращает перечислитель записей вложенного типа `AVLTree<K, V>::KeyValue`. У дерева и множества вставка дубликата и удаление отсутствующего ключа возвращают `false`.
 
 `AVLTree<K, V>` упорядочивает ключи через `operator<`. Концепт `LessComparableKey` проверяет, что для двух `const K&` выражение `a < b` допустимо и результат приводится к `bool`. Сравнение должно задавать строгий слабый порядок. `Insert(key, value)` добавляет запись, `Find(key)` возвращает указатель на значение или `nullptr`, а перечислитель выдаёт запись с обоими полями. `GetCount()` за O(1) читает общий счётчик дерева. Он меняется только при успешной вставке или удалении.
 

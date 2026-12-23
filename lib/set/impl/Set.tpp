@@ -13,7 +13,7 @@ Set<T>::Set(const DynamicArray<T>& items) {
 
 template <class T>
 bool Set<T>::Insert(T value) {
-    return tree_.Insert({std::move(value), {}});
+    return tree_.Insert(std::move(value), {});
 }
 
 template <class T>
@@ -72,9 +72,7 @@ bool Set<T>::operator!=(const Set& other) const {
 template <class T>
 template <class Action>
 void Set<T>::ForEach(Action action) const {
-    auto enumerator = tree_.GetEnumerator();
-    while (enumerator->MoveNext())
-        action(enumerator->GetCurrent().key);
+    tree_.ForEach([&](const auto& entry) { action(entry.key); });
 }
 
 template <class T>

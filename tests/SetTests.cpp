@@ -17,6 +17,17 @@ namespace {
         CHECK(!values.Contains(4) && values.GetCount() == 0);
     }
 
+    void ForEachVisitsUniqueKeysInOrder() {
+        const Set<int> values(MakeArray<int>({3, 1, 2, 2}));
+        int expected = 1;
+        values.ForEach([&](const int& key) {
+            CHECK(key == expected);
+            ++expected;
+        });
+        CHECK(expected == 4);
+        Set<int>().ForEach([](int) { CHECK(false); });
+    }
+
     void InsertRemoveAndCopyStringSet() {
         const auto input = MakeArray<std::string>({"яблоко", "груша", "яблоко"});
         Set<std::string> values(input);
@@ -62,11 +73,14 @@ namespace {
     void CompareElementsByKeyOnly() {
         Set<ByKey> left(MakeArray<ByKey>({{7, "первый"}}));
         Set<ByKey> right(MakeArray<ByKey>({{7, "второй"}}));
-        CHECK(!left.Insert({7, "дубликат"}));
-        CHECK(left.Contains({7, ""}) && left == right && left.IsSubsetOf(right));
+        ICollection<ByKey>& collection = left;
+        CHECK(!collection.Insert({7, "дубликат"}));
+        CHECK(collection.Contains({7, ""}) && left == right && left.IsSubsetOf(right));
         auto merged = left.Union(right);
         CHECK(merged.GetCount() == 1);
         merged.ForEach([](const ByKey& value) { CHECK(value.label == "первый"); });
+        CHECK(collection.Remove({7, "другая подпись"}));
+        CHECK(collection.GetCount() == 0);
     }
 
     void MapToStringsFilterAndReduceSet() {
@@ -88,6 +102,7 @@ namespace {
 void RunSetTests(Test::Runner& runner) {
     std::cout << "\n" << __FILE__ << " — Множества\n";
     runner.Run("ICollection — вставка и удаление элемента множества", InsertAndRemoveSetElementsViaICollection);
+    runner.Run("ForEach — уникальные элементы по возрастанию и пустое множество", ForEachVisitsUniqueKeysInOrder);
     runner.Run("Insert, Remove и копирование — строки и дубликаты", InsertRemoveAndCopyStringSet);
     runner.Run("Union, Intersection, Difference и IsSubsetOf — в том числе с пустым множеством", UnionIntersectionDifferenceAndSubset);
     runner.Run("Уникальность по оператору < — одинаковый ключ при разных подписях", CompareElementsByKeyOnly);

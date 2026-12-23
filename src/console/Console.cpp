@@ -244,22 +244,22 @@ namespace {
     }
 
     void Console::PrintMap() {
-        Tree mapped = tree_.Map([](const Tree::Entry& entry) {
+        Tree mapped = tree_.Map([](const Tree::KeyValue& entry) {
             if (entry.value == std::numeric_limits<int>::min())
                 throw std::overflow_error("Смена знака выходит за диапазон int");
-            return Tree::Entry{entry.key, -entry.value};
+            return Tree::KeyValue{entry.key, -entry.value};
         });
         PrintEntries("Map", mapped);
     }
 
     void Console::PrintWhere() {
         int lower = ReadInt("Оставить записи со значением не меньше> ");
-        Tree filtered = tree_.Where([=](const Tree::Entry& entry) { return entry.value >= lower; });
+        Tree filtered = tree_.Where([=](const Tree::KeyValue& entry) { return entry.value >= lower; });
         PrintEntries("Where", filtered);
     }
 
     void Console::PrintReduce() {
-        auto sum = tree_.Reduce([](const Tree::Entry& entry, std::int64_t total) {
+        auto sum = tree_.Reduce([](const Tree::KeyValue& entry, std::int64_t total) {
             return total + entry.value;
         }, std::int64_t{0});
         output_ << "Сумма: " << sum << '\n';

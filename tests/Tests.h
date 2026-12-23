@@ -13,7 +13,7 @@
 namespace Test {
     using IntTree = AVLTree<int, int>;
 
-    IntTree MakeTree(std::initializer_list<IntTree::Entry> entries);
+    IntTree MakeTree(std::initializer_list<IntTree::KeyValue> entries);
     void CheckKeys(const IntTree& tree, std::initializer_list<int> expected);
 
     struct KeyAtDepth {
@@ -42,6 +42,9 @@ namespace Test {
     void Throws(Action action, const char* expression, const char* file, int line);
 }
 
+// Sequence<int>* array = ((Sequence<int>*) new ArraySequence<int>{....});
+
+// [] () {}
 #define CHECK(expression) Test::Check(bool(expression), #expression, __FILE__, __LINE__)
 #define THROWS(exception, expression) \
     Test::Throws<exception>([&] { (void)(expression); }, #expression, __FILE__, __LINE__)

@@ -12,26 +12,23 @@ namespace {
                               {6, 60}, {10, 100}});
         CheckKeys(tree, {4, 6, 8, 10, 12});
         std::string keys;
-        tree.ForEach([&](const Tree::Entry& item) {
+        tree.ForEach([&](const Tree::KeyValue& item) {
             keys += std::to_string(item.key) + " ";
             CHECK(item.value == item.key * 10);
         });
         CHECK(keys == "4 6 8 10 12 ");
         Tree empty;
-        empty.ForEach([](const Tree::Entry&) { CHECK(false); });
+        empty.ForEach([](const Tree::KeyValue&) { CHECK(false); });
     }
 
     void EnumeratorResetAndBoundaryAccess() {
         auto tree = MakeTree({{2, 200}, {1, 1}, {3, 3}});
-        const ICollection<Tree::Entry, int>& collection = tree;
-        CHECK(collection.GetCount() == 3 && collection.Contains(3));
-        CHECK(!collection.Contains(4));
-
-        const IEnumerable<Tree::Entry>& enumerable = tree;
-        auto iterator = enumerable.GetEnumerator();
+        auto iterator = tree.GetEnumerator();
+        static_assert(std::same_as<decltype(iterator->GetCurrent()), const Tree::KeyValue&>);
         THROWS(std::out_of_range, iterator->GetCurrent());
         CHECK(iterator->MoveNext() && iterator->GetCurrent().key == 1);
         CHECK(iterator->MoveNext() && iterator->GetCurrent().key == 2);
+        CHECK(iterator->GetCurrent().value == 200);
         iterator->Reset();
         THROWS(std::out_of_range, iterator->GetCurrent());
         CHECK(iterator->MoveNext() && iterator->GetCurrent().key == 1);
@@ -49,30 +46,30 @@ namespace {
 
     void MapKeyCollisionsWhereAndReduceOrder() {
         auto tree = MakeTree({{2, 20}, {1, 10}, {3, 30}});
-        auto mapped = tree.Map([](const Tree::Entry& entry) {
-            return Tree::Entry{entry.key % 2, -entry.value};
+        auto mapped = tree.Map([](const Tree::KeyValue& entry) {
+            return Tree::KeyValue{entry.key % 2, -entry.value};
         });
         CheckKeys(mapped, {0, 1});
         Test::CheckTree(mapped);
         CHECK(*mapped.Find(0) == -20 && *mapped.Find(1) == -10);
 
-        auto filtered = tree.Where([](const Tree::Entry& entry) { return entry.value >= 20; });
+        auto filtered = tree.Where([](const Tree::KeyValue& entry) { return entry.value >= 20; });
         CheckKeys(filtered, {2, 3});
         Test::CheckTree(filtered);
         CHECK(*filtered.Find(3) == 30);
 
-        auto joined = tree.Reduce([](const Tree::Entry& entry, std::string text) {
+        auto joined = tree.Reduce([](const Tree::KeyValue& entry, std::string text) {
             return text + std::to_string(entry.value);
         }, std::string{});
         CHECK(joined == "102030");
 
-        auto combine = [](const Tree::Entry& entry, int accumulator) {
+        auto combine = [](const Tree::KeyValue& entry, int accumulator) {
             return 2 * entry.key + 3 * accumulator;
         };
         CHECK(tree.Reduce(combine, 4) == 144);
         CHECK(Tree().Reduce(combine, 20) == 20);
         CheckKeys(tree, {1, 2, 3});
-        THROWS(std::runtime_error, tree.Map([](const Tree::Entry&) -> Tree::Entry {
+        THROWS(std::runtime_error, tree.Map([](const Tree::KeyValue&) -> Tree::KeyValue {
             throw std::runtime_error("callback");
         }));
         CHECK(tree.GetCount() == 3);
@@ -158,17 +155,16 @@ namespace {
         CHECK(*sum == 40);
     }
 
-    void InsertAndRemoveTreeEntriesViaICollection() {
-        Tree tree;
-        ICollection<Tree::Entry, int>& collection = tree;
-        CHECK(collection.Insert({4, 40}));
-        CHECK(!collection.Insert({4, 99}));
-        CHECK(collection.Contains(4) && collection.GetCount() == 1);
-        CHECK(tree.Find(4) && *tree.Find(4) == 40);
-        CHECK(collection.Remove(4));
-        CHECK(!collection.Remove(4));
-        CHECK(collection.GetCount() == 0);
-        Test::CheckTree(tree);
+    void MapMoveOnlyValues() {
+        using PointerTree = AVLTree<int, std::unique_ptr<int>>;
+        PointerTree tree;
+        CHECK(tree.Insert(4, std::make_unique<int>(40)));
+        auto mapped = tree.Map([](const PointerTree::KeyValue& entry) {
+            return PointerTree::KeyValue{entry.key + 1, std::make_unique<int>(*entry.value + 2)};
+        });
+        CHECK(mapped.Find(5) && **mapped.Find(5) == 42);
+        CHECK(tree.Find(4) && **tree.Find(4) == 40);
+        Test::CheckTree(mapped);
     }
 
 }
@@ -177,8 +173,8 @@ void RunAVLTreeOperationsTests(Test::Runner& runner) {
     std::cout << "\n" << __FILE__ << " — Обход, обработка записей и поддеревья\n";
     runner.Run("ForEach — обход ЛКП по возрастанию ключей", ForEachVisitsKeysInAscendingOrder);
     runner.Run("TreeEnumerator — Reset и GetCurrent до начала и после конца обхода", EnumeratorResetAndBoundaryAccess);
-    runner.Run("ICollection — вставка записи и удаление по ключу", InsertAndRemoveTreeEntriesViaICollection);
     runner.Run("Map, Where и Reduce — совпадение ключей, отбор и порядок свёртки", MapKeyCollisionsWhereAndReduceOrder);
+    runner.Run("Map — преобразование записей со значениями типа unique_ptr", MapMoveOnlyValues);
     runner.Run("GetSubtree и ContainsSubtree — независимость копии и совпадение формы", GetSubtreeCopyAndContainsSubtreeShape);
     runner.Run("Операторы == и + — сравнение ключей и приоритет значения слева", CompareKeysAndMergeKeepingLeftValue);
     runner.Run("Find — поиск имени по числовому ключу", FindStringValuesByIntegerKey);

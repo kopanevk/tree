@@ -1,4 +1,5 @@
 #include "Tests.h"
+#include "interfaces/ICollection.h"
 #include <random>
 #include <set>
 
@@ -6,6 +7,9 @@ namespace {
     using Tree = Test::IntTree;
     using Test::CheckShape;
     using Test::MakeTree;
+
+    static_assert(!std::derived_from<Tree, ICollection<Tree::KeyValue>>);
+    static_assert(std::same_as<decltype(&Tree::Insert), bool (Tree::*)(int, int)>);
 
     struct NoOrdering {};
     struct InvalidOrdering {
@@ -94,7 +98,7 @@ namespace {
         Test::CheckTree(tree);
         CHECK(tree.GetCount() == 4096);
         int next = 0;
-        tree.ForEach([&](const Tree::Entry& entry) {
+        tree.ForEach([&](const Tree::KeyValue& entry) {
             CHECK(entry.key == next && entry.value == -next);
             ++next;
         });
@@ -122,7 +126,7 @@ namespace {
         }
 
         auto it = expected.begin();
-        tree.ForEach([&](const Tree::Entry& entry) {
+        tree.ForEach([&](const Tree::KeyValue& entry) {
             CHECK(it != expected.end() && entry.key == *it);
             ++it;
         });
