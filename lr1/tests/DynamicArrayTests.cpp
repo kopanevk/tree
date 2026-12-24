@@ -72,6 +72,49 @@ static void test_Array_ResizeCopyMove() {
     CHECK("Повторное использование после перемещения", copy.GetSize() == 1 && copy[0] == 0);
 }
 
+static void test_Array_Append() {
+    SUITE("DynamicArray / Append и рост буфера");
+    Array a;
+    a.Append(7);
+    a.Append(a[0]);
+    CHECK("Добавление из того же массива", a.GetSize() == 2 && a[0] == 7 && a[1] == 7);
+    a.Append(9);
+    CHECK_THROWS("Свободная ячейка недоступна", std::out_of_range, a.Get(3));
+    const int* first = &a[0];
+    a.Append(10);
+    CHECK("Использован запас ёмкости", first == &a[0] && a.GetSize() == 4 && a[3] == 10);
+
+    Array moved(std::move(a));
+    a.Append(1);
+    moved.Resize(2);
+    moved.Append(5);
+    CHECK("Добавление после перемещения и Resize", a.GetSize() == 1 && a[0] == 1 &&
+          moved.GetSize() == 3 && moved[0] == 7 && moved[2] == 5);
+    Array copy(moved);
+    copy.Append(6);
+    CHECK("Добавление в копию", copy.GetSize() == 4 && copy[3] == 6 && moved.GetSize() == 3);
+
+    DynamicArray<std::unique_ptr<int>> pointers;
+    pointers.Append(std::make_unique<int>(11));
+    pointers.Append(std::make_unique<int>(22));
+    CHECK("Рост с перемещаемыми элементами", *pointers[0] == 11 && *pointers[1] == 22);
+}
+
+static void test_Array_Iterators() {
+    SUITE("DynamicArray / begin и end");
+    Array a;
+    CHECK("Пустой диапазон", a.begin() == a.end());
+    a.Append(3);
+    a.Append(1);
+    a.Append(2);
+    for (int& value : a)
+        value *= 2;
+    const Array& view = a;
+    CHECK("Обход меняет элементы", view[0] == 6 && view[1] == 2 && view[2] == 4);
+    CHECK("Диапазон не включает запас ёмкости", view.end() - view.begin() == 3);
+    CHECK("Константный диапазон начинается с первого элемента", view.begin() == &view[0]);
+}
+
 static void test_Array_Enumerator() {
     SUITE("DynamicArray / GetEnumerator, MoveNext, GetCurrent, Reset");
     int data[] = {8, 3};
@@ -158,6 +201,7 @@ static void test_Array_CopyFailure() {
     CHECK_THROWS("Ошибка при присваивании массива", std::domain_error, target = source);
     CHECK("Старое содержимое получателя сохранено", target.GetSize() == 1 && target[0].number == 42);
     CHECK_THROWS("Ошибка посередине Resize", std::domain_error, source.Resize(4));
+    CHECK_THROWS("Ошибка при росте в Append", std::domain_error, source.Append(ArrayItem{9}));
     CHECK("Размер не изменился", source.GetSize() == 2);
     CHECK("Оба исходных значения на месте", source[0].number == 7 && source[1].number == -1);
     source[1].number = 8;
@@ -186,6 +230,8 @@ static void test_Array_Lifetime() {
 void test_DynamicArray() {
     test_Array_Bounds();
     test_Array_ResizeCopyMove();
+    test_Array_Append();
+    test_Array_Iterators();
     test_Array_Enumerator();
     test_Array_ExtremeIndices();
     test_Array_Strings();

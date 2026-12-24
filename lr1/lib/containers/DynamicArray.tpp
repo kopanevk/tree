@@ -1,14 +1,16 @@
 ﻿#include <stdexcept>
+#include <limits>
+#include <type_traits>
 #include <utility>
 
 template <class T>
 DynamicArray<T>::DynamicArray()
-    : data_(), size_(0) {
+    : data_(), size_(0), capacity_(0) {
 }
 
 template <class T>
 DynamicArray<T>::DynamicArray(int size)
-    : size_(size) {
+    : size_(size), capacity_(size) {
     if (size < 0)
         throw std::invalid_argument("Count cannot be negative");
     if (size > 0)
@@ -33,8 +35,9 @@ DynamicArray<T>::DynamicArray(const DynamicArray<T>& other)
 
 template <class T>
 DynamicArray<T>::DynamicArray(DynamicArray<T>&& other) noexcept
-    : data_(std::move(other.data_)), size_(other.size_) {
+    : data_(std::move(other.data_)), size_(other.size_), capacity_(other.capacity_) {
     other.size_ = 0;
+    other.capacity_ = 0;
 }
 
 template <class T>
@@ -82,6 +85,29 @@ void DynamicArray<T>::Set(int index, const T& value) {
 }
 
 template <class T>
+void DynamicArray<T>::Append(T value) {
+    if (size_ == capacity_) {
+        constexpr int limit = std::numeric_limits<int>::max();
+        if (size_ == limit)
+            throw std::length_error("Array is too large");
+        int newCapacity = capacity_ == 0 ? 1 : (capacity_ > limit / 2 ? limit : capacity_ * 2);
+        auto expanded = std::make_unique<T[]>(newCapacity);
+        expanded[size_] = std::move(value);
+        for (int i = 0; i < size_; ++i) {
+            if constexpr (std::is_nothrow_move_assignable_v<T> || !std::is_copy_assignable_v<T>)
+                expanded[i] = std::move(data_[i]);
+            else
+                expanded[i] = data_[i];
+        }
+        data_ = std::move(expanded);
+        capacity_ = newCapacity;
+    } else {
+        data_[size_] = std::move(value);
+    }
+    ++size_;
+}
+
+template <class T>
 void DynamicArray<T>::Resize(int newSize) {
     if (newSize == size_)
         return;
@@ -96,6 +122,7 @@ template <class T>
 void DynamicArray<T>::Swap(DynamicArray<T>& other) noexcept {
     data_.swap(other.data_);
     std::swap(size_, other.size_);
+    std::swap(capacity_, other.capacity_);
 }
 
 

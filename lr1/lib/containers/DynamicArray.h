@@ -8,6 +8,7 @@ class DynamicArray {
 private:
     std::unique_ptr<T[]> data_;
     int size_;
+    int capacity_;
 
     void CheckIndex(int index) const;
 
@@ -26,11 +27,17 @@ public:
     const T& Get(int index) const;
     int GetSize() const;
     void Set(int index, const T& value);
+    void Append(T value);
     void Resize(int newSize);
     void Swap(DynamicArray<T>& other) noexcept;
 
     T& operator[](int index);
     const T& operator[](int index) const;
+
+    T* begin() noexcept { return data_.get(); }
+    T* end() noexcept { return begin() + size_; }
+    const T* begin() const noexcept { return data_.get(); }
+    const T* end() const noexcept { return begin() + size_; }
 
     class Enumerator : public IEnumerator<T> {
     private:

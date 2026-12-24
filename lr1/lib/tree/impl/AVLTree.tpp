@@ -155,6 +155,12 @@ typename AVLTree<K, V>::NodePtr AVLTree<K, V>::DetachMin(NodePtr& node) noexcept
 }
 
 template <LessComparableKey K, class V>
+V* AVLTree<K, V>::Find(const K& key) {
+    Node* node = FindNode(key);
+    return node == nullptr ? nullptr : std::addressof(node->data.value);
+}
+
+template <LessComparableKey K, class V>
 const V* AVLTree<K, V>::Find(const K& key) const {
     const Node* node = FindNode(key);
     return node == nullptr ? nullptr : std::addressof(node->data.value);
@@ -166,8 +172,8 @@ bool AVLTree<K, V>::Contains(const K& key) const {
 }
 
 template <LessComparableKey K, class V>
-const typename AVLTree<K, V>::Node* AVLTree<K, V>::FindNode(const K& key) const {
-    const Node* node = root_.get();
+typename AVLTree<K, V>::Node* AVLTree<K, V>::FindNode(const K& key) const {
+    Node* node = root_.get();
     while (node != nullptr) {
         if (key < node->data.key)
             node = node->left.get();

@@ -10,7 +10,6 @@
 #include <set>
 #include <span>
 #include <string>
-#include <vector>
 
 using Tree = AVLTree<int, int>;
 using Entry = Tree::KeyValue;
@@ -42,11 +41,11 @@ static bool hasValue(const Tree& tree, int key, int expected) {
     return value && *value == expected;
 }
 
-static std::vector<int> keys(const Tree& tree) {
-    std::vector<int> result;
+static DynamicArray<int> keys(const Tree& tree) {
+    DynamicArray<int> result;
     auto it = tree.GetEnumerator();
     while (it->MoveNext())
-        result.push_back(it->GetCurrent().key);
+        result.Append(it->GetCurrent().key);
     return result;
 }
 
@@ -67,22 +66,23 @@ static int checkedHeight(std::span<const int> depths, int depth) {
 
 template <class K, class V>
 bool validTree(const AVLTree<K, V>& tree) {
-    std::vector<int> depths;
+    DynamicArray<int> depths;
     const K* previous = nullptr;
     bool ordered = true;
     tree.ForEach([&](const auto& entry, int depth) {
         if (previous && !(*previous < entry.key))
             ordered = false;
         previous = std::addressof(entry.key);
-        depths.push_back(depth);
+        depths.Append(depth);
     });
-    return ordered && depths.size() == tree.GetCount() && checkedHeight(depths, 0) == tree.GetHeight();
+    return ordered && static_cast<std::size_t>(depths.GetSize()) == tree.GetCount() &&
+           checkedHeight(depths, 0) == tree.GetHeight();
 }
 
 static bool hasShape(const Tree& tree, std::initializer_list<std::pair<int, int>> expected) {
-    std::vector<std::pair<int, int>> actual;
+    DynamicArray<std::pair<int, int>> actual;
     tree.ForEach([&](const Entry& entry, int depth) {
-        actual.emplace_back(entry.key, depth);
+        actual.Append({entry.key, depth});
     });
     return validTree(tree) && std::ranges::equal(actual, expected);
 }
@@ -98,6 +98,9 @@ static void test_AVLTree_InsertFind() {
     CHECK("Повторный ключ отклонён", !tree.Insert(10, -5));
     CHECK("Сохранено первое значение", hasValue(tree, 10, 99));
     CHECK("Дубликат не меняет размер", tree.GetCount() == 1);
+    if (int* value = tree.Find(10))
+        *value = 42;
+    CHECK("Find меняет значение без повторной вставки", hasValue(tree, 10, 42) && tree.GetCount() == 1);
     CHECK("Отсутствующий ключ", !tree.Remove(11) && tree.GetCount() == 1);
     CHECK("Последний узел удалён", tree.Remove(10) && tree.GetCount() == 0 && validTree(tree));
 
@@ -121,7 +124,7 @@ static void test_AVLTree_BoundaryKeys() {
     CHECK("Минимальный ключ", hasValue(tree, low, 1));
     CHECK("Максимальный ключ", hasValue(tree, high, 2));
     CHECK("Повтор крайнего ключа", !tree.Insert(low, 3) && hasValue(tree, low, 1));
-    CHECK("Обход через ноль", keys(tree) == std::vector<int>({low, 0, high}));
+    CHECK("Обход через ноль", std::ranges::equal(keys(tree), std::array{low, 0, high}));
     CHECK("Удаление минимума", tree.Remove(low) && !tree.Contains(low) && validTree(tree));
     CHECK("Удаление максимума", tree.Remove(high) && hasShape(tree, {{0, 0}}));
 }
@@ -236,7 +239,7 @@ static void test_AVLTree_Map() {
     auto mapped = tree.Map([](const Entry& entry) {
         return Entry{entry.key % 2, -entry.value};
     });
-    CHECK("Новые ключи", keys(mapped) == std::vector<int>({0, 1}));
+    CHECK("Новые ключи", std::ranges::equal(keys(mapped), std::array{0, 1}));
     CHECK("Новое значение", hasValue(mapped, 0, -20));
     CHECK("При совпадении ключей остаётся первая запись", hasValue(mapped, 1, -10));
     CHECK("Баланс результата", validTree(mapped));
@@ -251,7 +254,7 @@ static void test_AVLTree_Where() {
     SUITE("AVLTree / Where");
     auto tree = makeTree({{1, 10}, {2, 20}, {3, 30}});
     auto filtered = tree.Where([](const Entry& e) { return e.value >= 20; });
-    CHECK("Отбор по значению", keys(filtered) == std::vector<int>({2, 3}));
+    CHECK("Отбор по значению", std::ranges::equal(keys(filtered), std::array{2, 3}));
     CHECK("Ключ и значение сохранены", hasValue(filtered, 3, 30) && validTree(filtered));
     CHECK("Нет совпадений", tree.Where([](const Entry&) { return false; }).GetCount() == 0);
     CHECK("Все записи подходят", tree.Where([](const Entry&) { return true; }) == tree);
@@ -318,7 +321,7 @@ static void test_AVLTree_Operators() {
     CHECK("Разный размер", left != Tree());
     CHECK("Пустые деревья равны", Tree() == Tree());
     auto merged = left + right;
-    CHECK("Ключи объединения", keys(merged) == std::vector<int>({1, 2, 3}) && validTree(merged));
+    CHECK("Ключи объединения", std::ranges::equal(keys(merged), std::array{1, 2, 3}) && validTree(merged));
     CHECK("Приоритет левого значения", hasValue(merged, 2, 2));
     CHECK("Новое значение справа", hasValue(merged, 3, 30));
     CHECK("Оба дерева сохранены", left.GetCount() == 2 && right.GetCount() == 2);
@@ -394,24 +397,24 @@ static void test_AVLTree_TransformationOrder() {
     SUITE("AVLTree / Изменение ключей и прерывание обхода");
     auto tree = makeTree({{2, 20}, {3, 30}, {1, 10}});
     auto reversed = tree.Map([](const Entry& item) { return Entry{-item.key, item.value}; });
-    CHECK("После смены знака ключи упорядочены заново", keys(reversed) == std::vector<int>({-3, -2, -1}));
+    CHECK("После смены знака ключи упорядочены заново", std::ranges::equal(keys(reversed), std::array{-3, -2, -1}));
     CHECK("Значения следуют за ключами", hasValue(reversed, -3, 30) && hasValue(reversed, -1, 10));
     auto one = tree.Map([](const Entry& item) { return Entry{0, item.value}; });
     CHECK("Все ключи совпали, осталась первая запись ЛКП", one.GetCount() == 1 && hasValue(one, 0, 10));
     auto leaves = tree.Where([](const Entry& item) { return item.key != 2; });
-    CHECK("Отбор без корня сохраняет обе ветви", keys(leaves) == std::vector<int>({1, 3}) && validTree(leaves));
+    CHECK("Отбор без корня сохраняет обе ветви", std::ranges::equal(keys(leaves), std::array{1, 3}) && validTree(leaves));
     CHECK("Изменения результата не затрагивают исходное дерево", leaves.Remove(1) && tree.Contains(1));
 
-    std::vector<int> visited;
+    DynamicArray<int> visited;
     auto stopAtTwo = [&](const Entry& item) {
-        visited.push_back(item.key);
+        visited.Append(item.key);
         if (item.key == 2)
             throw std::domain_error("key 2");
         return item;
     };
     CHECK_THROWS("Исключение после первой вставки в Map", std::domain_error, tree.Map(stopAtTwo));
-    CHECK("Обработка остановлена до ключа 3", visited == std::vector<int>({1, 2}));
-    CHECK("После прерывания доступен полный обход", keys(tree) == std::vector<int>({1, 2, 3}));
+    CHECK("Обработка остановлена до ключа 3", std::ranges::equal(visited, std::array{1, 2}));
+    CHECK("После прерывания доступен полный обход", std::ranges::equal(keys(tree), std::array{1, 2, 3}));
     CHECK("После прерывания можно изменять дерево", tree.Remove(2) && validTree(tree));
 }
 
@@ -477,7 +480,7 @@ static bool randomOperations() {
         if (tree.GetCount() != expected.size() || !validTree(tree))
             return false;
     }
-    return keys(tree) == std::vector<int>(expected.begin(), expected.end());
+    return std::ranges::equal(keys(tree), expected);
 }
 
 void test_AVLTree() {

@@ -1,9 +1,10 @@
 #include "Tests.h"
 #include "set/Set.h"
+#include <algorithm>
+#include <array>
 #include <limits>
 #include <memory>
 #include <string>
-#include <vector>
 
 template <class T>
 static Set<T> makeSet(std::initializer_list<T> items) {
@@ -104,11 +105,11 @@ static void test_Set_Ordering() {
 static void test_Set_Functions() {
     SUITE("Set / ForEach, Map, Where, Reduce");
     auto values = makeSet<int>({3, 1, 2, 2});
-    std::vector<int> order;
-    values.ForEach([&](int x) { order.push_back(x); });
-    CHECK("Обход по возрастанию без повторов", order == std::vector<int>({1, 2, 3}));
-    Set<int>().ForEach([&](int x) { order.push_back(x); });
-    CHECK("Пустой обход", order.size() == 3);
+    DynamicArray<int> order;
+    values.ForEach([&](int x) { order.Append(x); });
+    CHECK("Обход по возрастанию без повторов", std::ranges::equal(order, std::array{1, 2, 3}));
+    Set<int>().ForEach([&](int x) { order.Append(x); });
+    CHECK("Пустой обход", order.GetSize() == 3);
     auto mapped = values.Map<std::string>([](int x) { return std::to_string(x % 2); });
     CHECK("Map меняет тип и убирает повторы", mapped == makeSet<std::string>({"0", "1"}));
     CHECK("Where оставляет подходящие элементы", values.Where([](int x) { return x > 1; }) == makeSet<int>({2, 3}));

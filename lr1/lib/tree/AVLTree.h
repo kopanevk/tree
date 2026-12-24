@@ -2,6 +2,7 @@
 
 #include "../containers/DynamicArray.h"
 #include "../interfaces/IEnumerator.h"
+#include "../KeyValue.h"
 #include <concepts>
 #include <cstddef>
 #include <functional>
@@ -17,10 +18,7 @@ concept LessComparableKey = requires(const K& a, const K& b) {
 template <LessComparableKey K, class V>
 class AVLTree {
 public:
-    struct KeyValue {
-        K key;
-        V value;
-    };
+    using KeyValue = ::KeyValue<K, V>;
 
 private:
     struct Node {
@@ -36,7 +34,7 @@ private:
 
     bool InsertInto(NodePtr& node, KeyValue& item);
     bool RemoveFrom(NodePtr& node, const K& key);
-    const Node* FindNode(const K& key) const;
+    Node* FindNode(const K& key) const;
     static bool SameKey(const K& left, const K& right);
     bool SameShape(const Node* left, const Node* right) const;
 
@@ -58,6 +56,7 @@ public:
 
     bool Insert(K key, V value);
     bool Remove(const K& key);
+    V* Find(const K& key);
     const V* Find(const K& key) const;
     bool Contains(const K& key) const;
 
