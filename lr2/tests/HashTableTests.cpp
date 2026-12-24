@@ -1,6 +1,6 @@
 #include "Tests.h"
 #include "../lib/dictionaries/HashTable.h"
-#include "../lib/index/AlphabeticIndex.h"
+#include "../lib/index/WordPageIndex.h"
 
 static void test_HashTable_WordHashValues() {
     SUITE("HashTable / WordHash для латиницы и кириллицы");
@@ -16,7 +16,7 @@ static void test_HashTable_WordHashCollisions() {
     CHECK("Лес попадает в корзину 5", hash(WordKey("лес")) % table.GetBucketCount() == 5);
     CHECK("Жук попадает в ту же корзину", hash(WordKey("жук")) % table.GetBucketCount() == 5);
 
-    AlphabeticIndex index(IndexKind::Hash);
+    WordPageIndex index(IndexKind::Hash);
     index.Build(MakeLayout("лес ЛЕС лес жук", 14, 7));
 
     CHECK("В одной корзине хранятся два слова", index.GetCount() == 2);

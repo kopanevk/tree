@@ -1,6 +1,7 @@
 #include "benchmark/Benchmark.h"
 #include "ui/Ui.h"
 #include "../tests/Tests.h"
+#include <filesystem>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -27,7 +28,8 @@ int main(int argc, char** argv) {
     try {
         const std::string_view mode = argc > 1 ? std::string_view(argv[1]) : "console";
         if (mode == "console" && argc <= 2) {
-            RunConsole(std::cin, std::cout);
+            const auto app = std::filesystem::weakly_canonical(argv[0]);
+            RunConsole(std::cin, std::cout, app.parent_path().parent_path());
         } else if ((mode == "tests" || mode == "--test") && argc == 2) {
             return runTests(std::cout);
         } else if (mode == "benchmark" || mode == "--bench") {

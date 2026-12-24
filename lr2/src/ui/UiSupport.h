@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../../lib/index/AlphabeticIndex.h"
+#include "../../lib/index/WordPageIndex.h"
 #include <iosfwd>
 
 struct Comparison;
@@ -15,7 +15,7 @@ struct Session {
     std::string text;
     Options options;
     Layout layout;
-    AlphabeticIndex index;
+    WordPageIndex index;
 };
 
 const char* StructureName(IndexKind kind) noexcept;

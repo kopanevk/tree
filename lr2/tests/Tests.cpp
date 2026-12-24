@@ -27,7 +27,7 @@ int runTests(std::ostream& output) {
     report.clear();
     try {
         test_TextLayout();
-        test_AlphabeticIndex();
+        test_WordPageIndex();
         test_Dictionary();
         test_HashTable();
     } catch (const std::exception& error) {

@@ -13,7 +13,7 @@ const char* StructureName(IndexKind kind) noexcept {
 
 Session BuildSession(std::string text, Options options) {
     Layout layout = MakeLayout(text, options.pageSize, options.lineWidth);
-    AlphabeticIndex index(options.kind);
+    WordPageIndex index(options.kind);
     index.Build(layout);
     return {std::move(text), options, std::move(layout), std::move(index)};
 }

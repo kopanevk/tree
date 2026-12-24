@@ -1,4 +1,4 @@
-#include "AlphabeticIndex.h"
+#include "WordPageIndex.h"
 #include "../../src/text/Utf8.h"
 #include "../dictionaries/Dictionary.h"
 #include "../dictionaries/HashTable.h"
@@ -110,12 +110,12 @@ std::size_t WordHash::operator()(const WordKey& word) const noexcept {
     return static_cast<std::size_t>(hash);
 }
 
-AlphabeticIndex::AlphabeticIndex(IndexKind kind) : kind_(kind) {
+WordPageIndex::WordPageIndex(IndexKind kind) : kind_(kind) {
     if (kind != IndexKind::Tree && kind != IndexKind::Hash)
         throw std::invalid_argument("Неизвестный тип указателя");
 }
 
-void AlphabeticIndex::Build(const Layout& layout) {
+void WordPageIndex::Build(const Layout& layout) {
     if (GetCount() != 0)
         throw std::invalid_argument("Для построения нужен пустой указатель");
 
@@ -147,19 +147,19 @@ void AlphabeticIndex::Build(const Layout& layout) {
     dictionary_ = std::move(dictionary);
 }
 
-std::size_t AlphabeticIndex::GetCount() const noexcept {
+std::size_t WordPageIndex::GetCount() const noexcept {
     return dictionary_ ? dictionary_->GetCount() : 0;
 }
 
-const Pages* AlphabeticIndex::Find(std::string_view word) const {
+const Pages* WordPageIndex::Find(std::string_view word) const {
     return Find(WordKey(word));
 }
 
-const Pages* AlphabeticIndex::Find(const WordKey& key) const {
+const Pages* WordPageIndex::Find(const WordKey& key) const {
     return dictionary_ ? std::as_const(*dictionary_).Find(key) : nullptr;
 }
 
-AlphabeticIndex::Entries AlphabeticIndex::GetSortedEntries() const {
+WordPageIndex::Entries WordPageIndex::GetSortedEntries() const {
     if (GetCount() == 0)
         return {};
     // Уникальных ключей не больше, чем слов в DynamicArray раскладки.
@@ -177,7 +177,7 @@ AlphabeticIndex::Entries AlphabeticIndex::GetSortedEntries() const {
     return entries;
 }
 
-bool SameEntries(const AlphabeticIndex::Entries& left, const AlphabeticIndex::Entries& right) {
+bool SameEntries(const WordPageIndex::Entries& left, const WordPageIndex::Entries& right) {
     if (left.GetSize() != right.GetSize())
         return false;
     for (int i = 0; i < left.GetSize(); ++i) {

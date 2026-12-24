@@ -19,6 +19,27 @@ def run_app(*arguments, commands=""):
 
 
 class ConsoleTests(unittest.TestCase):
+    def test_route_word_crosses_into_short_twentieth_page(self):
+        result = run_app(commands="16\n7\n19\n7\n20\n9\nплатформе\n0\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Проверка пройдена. Рассказ открыт.", result.stdout)
+        self.assertIn("[OK] «ФОТОАТЕЛЬЕ» — 9, 12", result.stdout)
+        self.assertIn("платформ\n", result.stdout)
+        self.assertIn("Страница 20 (лимит 75 симв.)\nе. Все", result.stdout)
+        self.assertIn("платформе — страницы 19, 20", result.stdout)
+
+    def test_story_checks_both_indexes_and_keeps_selected_structure(self):
+        result = run_app(commands="5\n2\n15\n7\n4\n7\n5\n9\nЁЖ!\n0\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Указатели совпадают", result.stdout)
+        self.assertEqual(result.stdout.count("[OK]"), 6)
+        self.assertIn("[OK] радиоприёмник — 4, 5", result.stdout)
+        self.assertIn("Проверка пройдена. Рассказ открыт.", result.stdout)
+        self.assertRegex(result.stdout, r"Хеш-таблица\. Слов в тексте: \d+, страниц: 11, слов в указателе: 184")
+        self.assertIn("радиоприём\n", result.stdout)
+        self.assertIn("Страница 5 (лимит 160 симв.)\nник. По", result.stdout)
+        self.assertIn("ёж — страницы 2, 7, 8", result.stdout)
+
     def test_build_and_switch_structure(self):
         result = run_app(commands="4\n16\n7\n1\nКот кит кот кот дом кит\n\n8\n"
                                   "5\n2\n8\n9\nКОТ!\n9\nлиса\n7\n0\n10\n0\n")

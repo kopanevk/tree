@@ -1,13 +1,13 @@
 #include "Tests.h"
-#include "../lib/index/AlphabeticIndex.h"
+#include "../lib/index/WordPageIndex.h"
 #include "../src/benchmark/Benchmark.h"
 #include <algorithm>
 #include <limits>
 #include <utility>
 
-static void test_AlphabeticIndex_ExpectedIndex(IndexKind kind) {
+static void test_WordPageIndex_ExpectedIndex(IndexKind kind) {
     const auto layout = MakeLayout("Кот кит кот кот дом кит", 16, 7);
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     index.Build(layout);
     const auto sorted = index.GetSortedEntries();
     CHECK("Три разных слова", sorted.GetSize() == 3);
@@ -25,22 +25,22 @@ static void test_AlphabeticIndex_ExpectedIndex(IndexKind kind) {
     CHECK("Отсутствующее слово", index.Find(WordKey("лиса")) == nullptr);
 }
 
-static void test_AlphabeticIndex_WholeWordOnSeveralPages(IndexKind kind) {
+static void test_WordPageIndex_WholeWordOnSeveralPages(IndexKind kind) {
     const auto layout = MakeLayout("«АБВГДЕЖ»", 4, 2);
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     index.Build(layout);
     CHECK("Переносы не разбивают ключ", index.GetCount() == 1);
     const Pages* pages = index.Find("абвгдеж");
     CHECK("Одно слово занимает три страницы", pages && PagesText(*pages) == "1, 2, 3");
 }
 
-static void test_AlphabeticIndex_ManyPages(IndexKind kind) {
+static void test_WordPageIndex_ManyPages(IndexKind kind) {
     Layout layout;
     layout.pageCount = 1025;
     layout.words.Append({"кот", 1, 512});
     layout.words.Append({"КОТ", 512, 512});
     layout.words.Append({"кот!", 512, 1025});
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     index.Build(layout);
     const Pages* pages = index.Find("кот");
     CHECK("Для слова сохранены 1025 страниц", index.GetCount() == 1 && pages && pages->GetSize() == 1025);
@@ -53,8 +53,8 @@ static void test_AlphabeticIndex_ManyPages(IndexKind kind) {
     CHECK("Страницы идут по порядку без пропусков и дублей", correct);
 }
 
-static void test_AlphabeticIndex_Normalize() {
-    SUITE("AlphabeticIndex / Нормализация");
+static void test_WordPageIndex_Normalize() {
+    SUITE("WordPageIndex / Нормализация");
     CHECK("Пробелы, кавычки и восклицательный знак", NormalizeWord("  «КОТ!»  ") == "кот");
     CHECK("Дефис внутри слова сохраняется", NormalizeWord("Hello-World,") == "hello-world");
     CHECK("Заглавная Ё переходит в ё", NormalizeWord("ЁЖ") == "ёж");
@@ -62,9 +62,9 @@ static void test_AlphabeticIndex_Normalize() {
     CHECK("Регистр не меняет хеш", WordHash{}(WordKey("ЁЖ")) == WordHash{}(WordKey("ёж")));
 }
 
-static void test_AlphabeticIndex_Sort(IndexKind kind) {
+static void test_WordPageIndex_Sort(IndexKind kind) {
     const auto layout = MakeLayout("Ж Ё ед Е", 40, 20);
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     index.Build(layout);
     const auto entries = index.GetSortedEntries();
     CHECK("Четыре разных слова", entries.GetSize() == 4);
@@ -76,9 +76,9 @@ static void test_AlphabeticIndex_Sort(IndexKind kind) {
     CHECK("Ж идёт после Ё", entries[3]->key.Text() == "ж");
 }
 
-static void test_AlphabeticIndex_EmptyIndexAndRebuild(IndexKind kind) {
+static void test_WordPageIndex_EmptyIndexAndRebuild(IndexKind kind) {
     const auto words = MakeLayout("one", 16, 7);
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     CHECK("Новый указатель пуст", index.GetCount() == 0 && index.GetSortedEntries().GetSize() == 0);
     CHECK("Поиск до построения", index.Find("one") == nullptr);
     index.Build(MakeLayout(" ... — ", 16, 7));
@@ -90,11 +90,11 @@ static void test_AlphabeticIndex_EmptyIndexAndRebuild(IndexKind kind) {
           index.GetCount() == 1 && index.Find("one") != nullptr);
 }
 
-static void test_AlphabeticIndex_InvalidLayoutAndRetry(IndexKind kind) {
+static void test_WordPageIndex_InvalidLayoutAndRetry(IndexKind kind) {
     const auto layout = MakeLayout("aa\nbb", 8, 2);
     auto invalid = layout;
     std::swap(invalid.words[0], invalid.words[1]);
-    AlphabeticIndex index(kind);
+    WordPageIndex index(kind);
     CHECK_THROWS("Нарушен порядок страниц", std::invalid_argument, index.Build(invalid));
     CHECK("После ошибки нет частичного результата", index.GetCount() == 0 && index.Find("bb") == nullptr);
     index.Build(layout);
@@ -102,14 +102,14 @@ static void test_AlphabeticIndex_InvalidLayoutAndRetry(IndexKind kind) {
           index.GetCount() == 2 && index.Find("bb") != nullptr);
 }
 
-static void test_AlphabeticIndex_CompareValuesToo() {
-    SUITE("AlphabeticIndex / Сравнение указателей");
+static void test_WordPageIndex_CompareValuesToo() {
+    SUITE("WordPageIndex / Сравнение указателей");
     const auto empty = CompareIndexes(MakeLayout("", 16, 7));
     CHECK("Оба словаря пусты для пустого текста",
           empty.same && empty.uniqueWords == 0 && empty.queries == 0);
 
-    AlphabeticIndex tree(IndexKind::Tree);
-    AlphabeticIndex hash(IndexKind::Hash);
+    WordPageIndex tree(IndexKind::Tree);
+    WordPageIndex hash(IndexKind::Hash);
     Layout layout;
     layout.pageCount = 2;
     layout.words.Append({"a", 1, 1});
@@ -120,8 +120,8 @@ static void test_AlphabeticIndex_CompareValuesToo() {
           !SameEntries(tree.GetSortedEntries(), hash.GetSortedEntries()));
 }
 
-static void test_AlphabeticIndex_GeneratedInput() {
-    SUITE("AlphabeticIndex / Генерация текста и сравнение словарей");
+static void test_WordPageIndex_GeneratedInput() {
+    SUITE("WordPageIndex / Генерация текста и сравнение словарей");
     const auto words = GenerateWords(5000, 700, 2, 8, 7);
     CHECK("Повторный запуск с тем же seed даёт те же слова", std::ranges::equal(words, GenerateWords(5000, 700, 2, 8, 7)));
     const auto layout = MakeLayout(JoinWords(words, 12), 300, 40);
@@ -137,20 +137,20 @@ static void test_AlphabeticIndex_GeneratedInput() {
     CHECK_THROWS("Нулевое число слов в строке", std::invalid_argument, JoinWords(words, 0));
 }
 
-void test_AlphabeticIndex() {
-    test_AlphabeticIndex_Normalize();
-    SUITE("AlphabeticIndex / Выбор словаря");
+void test_WordPageIndex() {
+    test_WordPageIndex_Normalize();
+    SUITE("WordPageIndex / Выбор словаря");
     CHECK_THROWS("Неизвестный вид словаря",
-          std::invalid_argument, AlphabeticIndex(static_cast<IndexKind>(99)));
+          std::invalid_argument, WordPageIndex(static_cast<IndexKind>(99)));
     for (auto kind : {IndexKind::Tree, IndexKind::Hash}) {
-        SUITE(kind == IndexKind::Tree ? "AlphabeticIndex / Dictionary" : "AlphabeticIndex / HashTable");
-        test_AlphabeticIndex_ExpectedIndex(kind);
-        test_AlphabeticIndex_Sort(kind);
-        test_AlphabeticIndex_WholeWordOnSeveralPages(kind);
-        test_AlphabeticIndex_ManyPages(kind);
-        test_AlphabeticIndex_EmptyIndexAndRebuild(kind);
-        test_AlphabeticIndex_InvalidLayoutAndRetry(kind);
+        SUITE(kind == IndexKind::Tree ? "WordPageIndex / Dictionary" : "WordPageIndex / HashTable");
+        test_WordPageIndex_ExpectedIndex(kind);
+        test_WordPageIndex_Sort(kind);
+        test_WordPageIndex_WholeWordOnSeveralPages(kind);
+        test_WordPageIndex_ManyPages(kind);
+        test_WordPageIndex_EmptyIndexAndRebuild(kind);
+        test_WordPageIndex_InvalidLayoutAndRetry(kind);
     }
-    test_AlphabeticIndex_CompareValuesToo();
-    test_AlphabeticIndex_GeneratedInput();
+    test_WordPageIndex_CompareValuesToo();
+    test_WordPageIndex_GeneratedInput();
 }

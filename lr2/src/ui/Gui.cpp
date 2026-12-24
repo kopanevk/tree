@@ -73,7 +73,7 @@ namespace {
             });
         }
 
-        void SetEntries(std::shared_ptr<const Session> session, AlphabeticIndex::Entries entries) {
+        void SetEntries(std::shared_ptr<const Session> session, WordPageIndex::Entries entries) {
             entries_ = std::move(entries);
             session_ = std::move(session);
             SetItemCount(entries_.GetSize());
@@ -82,7 +82,7 @@ namespace {
 
     private:
         std::shared_ptr<const Session> session_;
-        AlphabeticIndex::Entries entries_;
+        WordPageIndex::Entries entries_;
 
         wxString OnGetItemText(long row, long column) const override {
             if (row < 0 || row >= entries_.GetSize())

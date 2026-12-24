@@ -1,5 +1,5 @@
 #include "Benchmark.h"
-#include "../../lib/index/AlphabeticIndex.h"
+#include "../../lib/index/WordPageIndex.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -21,8 +21,8 @@ namespace {
     constexpr std::size_t LineWidth = 80;
 
     struct Measurement {
-        AlphabeticIndex index;
-        AlphabeticIndex::Entries entries;
+        WordPageIndex index;
+        WordPageIndex::Entries entries;
         Timing timing{};
         std::size_t found = 0;
         std::uint64_t pagesFound = 0;
@@ -46,7 +46,7 @@ namespace {
 
     Measurement Measure(IndexKind kind, const Layout& layout, const DynamicArray<WordKey>& queries) {
         const auto start = Clock::now();
-        Measurement result{AlphabeticIndex(kind), {}};
+        Measurement result{WordPageIndex(kind), {}};
         result.index.Build(layout);
         const auto buildEnd = Clock::now();
 

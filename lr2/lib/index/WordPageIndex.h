@@ -26,7 +26,7 @@ enum class IndexKind { Tree, Hash };
 
 using Pages = DynamicArray<PageNumber>;
 
-class AlphabeticIndex {
+class WordPageIndex {
 private:
     IndexKind kind_;
     std::unique_ptr<IDictionary<WordKey, Pages>> dictionary_;
@@ -35,7 +35,7 @@ public:
     using KeyValue = ::KeyValue<WordKey, Pages>;
     using Entries = DynamicArray<const KeyValue*>;
 
-    explicit AlphabeticIndex(IndexKind kind);
+    explicit WordPageIndex(IndexKind kind);
     void Build(const Layout& layout);
     std::size_t GetCount() const noexcept;
 
@@ -46,5 +46,5 @@ public:
 };
 
 std::string NormalizeWord(std::string_view word);
-bool SameEntries(const AlphabeticIndex::Entries& left, const AlphabeticIndex::Entries& right);
+bool SameEntries(const WordPageIndex::Entries& left, const WordPageIndex::Entries& right);
 std::string PagesText(const Pages& pages);

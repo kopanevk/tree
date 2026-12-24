@@ -2,6 +2,7 @@
 #include "UiSupport.h"
 #include "../benchmark/Benchmark.h"
 #include "../../tests/Tests.h"
+#include <initializer_list>
 #include <istream>
 #include <limits>
 #include <ostream>
@@ -11,10 +12,32 @@
 namespace {
     struct EndOfInput {};
 
+    struct WordCheck {
+        const char* word;
+        const char* expected;
+    };
+
+    struct Story {
+        const char* file;
+        std::size_t pageSize;
+        std::size_t lineWidth;
+        std::initializer_list<WordCheck> checks;
+    };
+
+    const Story nightReader{"story.txt", 160, 10, {
+        {"радиоприёмник", "4, 5"}, {"ЁЖ!", "2, 7, 8"}, {"кто-то", "2"},
+        {"все", "5"}, {"всё", "6"}, {"Лена", "1, 2, 5, 6, 8, 11"}
+    }};
+
+    const Story busRoute{"route.txt", 100, 8, {
+        {"платформе", "19, 20"}, {"«ФОТОАТЕЛЬЕ»", "9, 12"}, {"кто-то", "16"},
+        {"все", "20"}, {"всё", "15"}, {"бабушка", "7, 18, 20, 26"}
+    }};
+
     class Console {
     public:
-        Console(std::istream& input, std::ostream& output)
-            : input_(input), output_(output), session_(BuildSession({}, {})) {
+        Console(std::istream& input, std::ostream& output, const std::filesystem::path& projectDir)
+            : input_(input), output_(output), projectDir_(projectDir), session_(BuildSession({}, {})) {
         }
 
         void Run();
@@ -22,6 +45,7 @@ namespace {
     private:
         std::istream& input_;
         std::ostream& output_;
+        std::filesystem::path projectDir_;
         Session session_;
 
         std::string ReadLine(const std::string& prompt);
@@ -30,6 +54,7 @@ namespace {
         void PrintState() const;
         void EnterText();
         void LoadText();
+        void CheckStory(const Story& example);
         void GenerateText();
         void SetPageSize();
         void SelectStructure();
@@ -64,6 +89,7 @@ namespace {
                    " 7  Показать страницы     8  Показать указатель   9  Найти слово\n"
                    "10  Сравнить структуры   11  Запустить тесты     12  Быстрые замеры\n"
                    "13  Полные замеры        14  Показать меню\n"
+                   "15  Проверить «Ночной читатель»     16  Проверить «Остановка по требованию»\n"
                    " 0  Выход\n\n";
     }
 
@@ -86,6 +112,41 @@ namespace {
     void Console::LoadText() {
         const std::string path = ReadLine("Путь к файлу UTF-8> ");
         session_ = BuildSession(ReadTextFile(path), session_.options);
+    }
+
+    void Console::CheckStory(const Story& example) {
+        const auto path = projectDir_ / example.file;
+        const Options options{example.pageSize, example.lineWidth, session_.options.kind};
+        auto story = BuildSession(ReadTextFile(path.string()), options);
+        const auto otherKind = story.options.kind == IndexKind::Tree ? IndexKind::Hash : IndexKind::Tree;
+        WordPageIndex other(otherKind);
+        other.Build(story.layout);
+
+        const auto& tree = story.options.kind == IndexKind::Tree ? story.index : other;
+        const auto& hash = story.options.kind == IndexKind::Hash ? story.index : other;
+        const bool same = SameEntries(tree.GetSortedEntries(), hash.GetSortedEntries());
+        output_ << '\n' << example.file << " — размер страницы " << options.pageSize
+                << ", ширина строки " << options.lineWidth << '\n'
+                << (same ? "Указатели совпадают" : "Указатели различаются") << '\n';
+
+        bool passed = same;
+        for (const auto& check : example.checks) {
+            const auto* treePages = tree.Find(check.word);
+            const auto* hashPages = hash.Find(check.word);
+            const auto left = treePages ? PagesText(*treePages) : "нет слова";
+            const auto right = hashPages ? PagesText(*hashPages) : "нет слова";
+            if (left == check.expected && right == check.expected) {
+                output_ << "[OK] " << check.word << " — " << left << '\n';
+            } else {
+                passed = false;
+                output_ << "[Ошибка] " << check.word << " — ожидалось " << check.expected
+                        << ", AVL — " << left << ", хеш-таблица — " << right << '\n';
+            }
+        }
+        if (!passed)
+            throw std::runtime_error("Проверка рассказа не пройдена. Текущий текст сохранён.");
+        session_ = std::move(story);
+        output_ << "Проверка пройдена. Рассказ открыт. Пункт 7 — страницы, 9 — поиск.\n";
     }
 
     void Console::GenerateText() {
@@ -117,7 +178,7 @@ namespace {
         if (kind == session_.options.kind)
             return;
 
-        AlphabeticIndex replacement(kind);
+        WordPageIndex replacement(kind);
         replacement.Build(session_.layout);
         session_.index = std::move(replacement);
         session_.options.kind = kind;
@@ -195,22 +256,24 @@ namespace {
             case 11: runTests(output_); break;
             case 12: RunBenchmark(true, "build/results-quick.csv", output_); break;
             case 13: RunBenchmark(false, "results/results.csv", output_); break;
-            case 14: PrintMenu(); break;
-            default: throw std::invalid_argument("Выберите пункт от 0 до 14");
+            case 15: CheckStory(nightReader); break;
+            case 16: CheckStory(busRoute); break;
+            default: throw std::invalid_argument("Выберите пункт от 0 до 16");
         }
     }
 
     void Console::Run() {
-        PrintMenu();
-        PrintState();
         try {
             for (;;) {
+                PrintMenu();
+                PrintState();
                 try {
                     const auto command = ReadUnsigned(Trim(ReadLine("Команда> ")));
                     if (command == 0)
                         return;
+                    if (command == 14)
+                        continue;
                     Execute(command);
-                    PrintState();
                 } catch (const std::exception& error) {
                     output_ << "Ошибка: " << error.what() << '\n';
                 }
@@ -221,7 +284,7 @@ namespace {
     }
 }
 
-void RunConsole(std::istream& input, std::ostream& output) {
-    Console console(input, output);
+void RunConsole(std::istream& input, std::ostream& output, const std::filesystem::path& projectDir) {
+    Console console(input, output, projectDir);
     console.Run();
 }

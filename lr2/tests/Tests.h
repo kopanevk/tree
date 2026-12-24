@@ -27,7 +27,7 @@ bool throwsExactly(Action action) {
           #expression " -> " #exception, __FILE__, __LINE__)
 
 void test_TextLayout();
-void test_AlphabeticIndex();
+void test_WordPageIndex();
 void test_Dictionary();
 void test_HashTable();
 
