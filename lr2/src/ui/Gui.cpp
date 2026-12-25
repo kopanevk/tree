@@ -73,15 +73,13 @@ namespace {
             });
         }
 
-        void SetEntries(std::shared_ptr<const Session> session, WordPageIndex::Entries entries) {
+        void SetEntries(WordPageIndex::Entries entries) {
             entries_ = std::move(entries);
-            session_ = std::move(session);
             SetItemCount(entries_.GetSize());
             Refresh();
         }
 
     private:
-        std::shared_ptr<const Session> session_;
         WordPageIndex::Entries entries_;
 
         wxString OnGetItemText(long row, long column) const override {
@@ -97,6 +95,11 @@ namespace {
         LabFrame();
 
     private:
+        Library library_;
+        Book draft_;
+        int selected_ = -1;
+        int classics_ = -1;
+        wxChoice* books_ = nullptr;
         wxTextCtrl* source_ = nullptr;
         wxTextCtrl* pageSize_ = nullptr;
         wxTextCtrl* lineWidth_ = nullptr;
@@ -112,18 +115,24 @@ namespace {
         wxTextCtrl* comparison_ = nullptr;
         wxButton* compareButton_ = nullptr;
         wxButton* benchmarkButton_ = nullptr;
-        std::shared_ptr<const Session> session_ = std::make_shared<Session>(BuildSession({}, {}));
         PageNumber page_ = 0;
         bool dirty_ = false;
         std::future<std::string> measurement_;
-        std::shared_ptr<const Session> measurementSession_;
+        bool comparisonOutdated_ = false;
+        bool comparingBook_ = false;
         wxTimer measurementTimer_{this};
 
         wxPanel* MakeSource(wxWindow* parent);
         wxPanel* MakePages(wxWindow* parent);
         wxPanel* MakeResults(wxWindow* parent);
         void MarkDirty();
-        void ApplyText(std::string text, bool replaceSource);
+        const Book& Current() const;
+        Options ReadOptions() const;
+        void ShowBook(int index, bool replaceSource = true);
+        void SaveChanges();
+        void SelectBook();
+        void LoadClassics();
+        void FindInLibrary();
         void Build();
         void OpenText();
         void Generate();
@@ -133,18 +142,18 @@ namespace {
         void Compare();
         void Benchmark();
         void StartMeasurement(std::function<std::string()> job, const wxString& pending,
-                              std::shared_ptr<const Session> session = {});
+                              bool comparingBook = false);
         void FinishMeasurement();
         void OpenGraph();
         void ShowError(const std::exception& error);
     };
 
     LabFrame::LabFrame()
-        : wxFrame(nullptr, wxID_ANY, L"Алфавитный указатель") {
+        : wxFrame(nullptr, wxID_ANY, L"Электронная библиотека") {
         SetClientSize(FromDIP(wxSize(1140, 650)));
         SetMinClientSize(FromDIP(wxSize(850, 460)));
         CreateStatusBar();
-        SetStatusText(L"Введи текст и нажми «Построить»");
+        SetStatusText(L"Выбери файл, загрузи подборку или введи текст");
 
         auto* project = new wxSplitterWindow(this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE);
         auto* output = new wxSplitterWindow(project, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSP_LIVE_UPDATE);
@@ -177,7 +186,7 @@ namespace {
         output->SetSashGravity(0.40);
 
         auto* file = new wxMenu();
-        file->Append(wxID_OPEN, L"Открыть текст…\tCtrl+O");
+        file->Append(wxID_OPEN, L"Добавить книги…\tCtrl+O");
         file->Append(wxID_EXIT, L"Закрыть\tCtrl+Q");
         auto* menu = new wxMenuBar();
         menu->Append(file, L"Файл");
@@ -194,9 +203,19 @@ namespace {
         auto* panel = new wxPanel(parent);
         auto* column = new wxBoxSizer(wxVERTICAL);
         const int space = FromDIP(10);
-        column->Add(Heading(panel, L"Исходный текст"), 0, wxLEFT | wxRIGHT | wxTOP, space);
+        column->Add(Heading(panel, L"Библиотека"), 0, wxLEFT | wxRIGHT | wxTOP, space);
+        books_ = new wxChoice(panel, wxID_ANY);
+        books_->SetName(L"Открытая книга");
+        books_->Append(L"Новый текст");
+        books_->SetSelection(0);
+        books_->SetMinSize(FromDIP(wxSize(100, -1)));
+        column->Add(books_, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, space);
+        auto* classics = new wxButton(panel, wxID_ANY, L"Загрузить 100 произведений");
+        column->Add(classics, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, space);
+        classics->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { LoadClassics(); });
+        books_->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) { SelectBook(); });
         auto* actions = new wxBoxSizer(wxHORIZONTAL);
-        auto* open = new wxButton(panel, wxID_ANY, L"Открыть файл…");
+        auto* open = new wxButton(panel, wxID_ANY, L"Добавить файлы…");
         auto* generate = new wxButton(panel, wxID_ANY, L"Генератор…");
         actions->Add(open, 0, wxRIGHT, space);
         actions->Add(generate);
@@ -268,7 +287,7 @@ namespace {
                 ShowPage(page_ - 1);
         });
         next_->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
-            if (page_ < session_->layout.pageCount)
+            if (page_ < Current().GetLayout().pageCount)
                 ShowPage(page_ + 1);
         });
         pageNumber_->Bind(wxEVT_TEXT_ENTER, [this](wxCommandEvent&) { GoToPage(); });
@@ -290,6 +309,9 @@ namespace {
         search->Add(query_, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, space);
         search->Add(find);
         indexColumn->Add(search, 0, wxEXPAND | wxALL, space);
+        auto* findAll = new wxButton(index, wxID_ANY, L"Найти во всей библиотеке");
+        indexColumn->Add(findAll, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, space);
+        findAll->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) { FindInLibrary(); });
         searchResult_ = new wxStaticText(index, wxID_ANY, L" ", wxDefaultPosition, wxDefaultSize,
                                          wxST_NO_AUTORESIZE | wxST_ELLIPSIZE_END);
         searchResult_->SetFont(wxFontInfo(ContentFontSize));
@@ -325,44 +347,112 @@ namespace {
 
     void LabFrame::MarkDirty() {
         dirty_ = true;
+        if (comparingBook_)
+            comparisonOutdated_ = true;
         SetStatusText(L"Текст или настройки изменены. Нажми «Построить»");
     }
 
-    void LabFrame::ApplyText(std::string text, bool replaceSource) {
-        const Options options{Number(*pageSize_), Number(*lineWidth_),
-                              structure_->GetSelection() == 0 ? IndexKind::Tree : IndexKind::Hash};
-        auto session = std::make_shared<Session>(BuildSession(std::move(text), options));
-        auto entries = session->index.GetSortedEntries();
+    const Book& LabFrame::Current() const {
+        return selected_ < 0 ? draft_ : library_.GetBook(selected_);
+    }
+
+    Options LabFrame::ReadOptions() const {
+        return {Number(*pageSize_), Number(*lineWidth_),
+                structure_->GetSelection() == 0 ? IndexKind::Tree : IndexKind::Hash};
+    }
+
+    void LabFrame::ShowBook(int index, bool replaceSource) {
+        // Первый пункт всегда занят командой «Новый текст».
+        const int listed = static_cast<int>(books_->GetCount()) - 1;
+        for (int i = listed; i < library_.GetCount(); ++i)
+            books_->Append(ToWx(BookLabel(i, library_.GetBook(i).GetTitle())));
+        selected_ = index;
+        books_->SetSelection(index + 1);
+        const Book& book = Current();
         if (replaceSource)
-            source_->ChangeValue(ToWx(session->text));
-        words_->SetEntries(session, std::move(entries));
-        session_ = std::move(session);
+            source_->ChangeValue(ToWx(book.GetText()));
+        pageSize_->ChangeValue(ToWx(std::to_string(book.GetOptions().pageSize)));
+        lineWidth_->ChangeValue(ToWx(std::to_string(book.GetOptions().lineWidth)));
+        structure_->SetSelection(book.GetOptions().kind == IndexKind::Tree ? 0 : 1);
+        words_->SetEntries(book.GetIndex().GetSortedEntries());
         dirty_ = false;
-        ShowPage(session_->layout.pageCount == 0 ? 0 : 1);
+        ShowPage(book.GetLayout().pageCount == 0 ? 0 : 1);
         searchResult_->SetLabel(L" ");
         searchResult_->UnsetToolTip();
+        if (comparingBook_)
+            comparisonOutdated_ = true;
         if (!measurement_.valid())
             comparison_->Clear();
-        SetStatusText(wxString::Format(L"Слов в тексте: %d   Страниц: %zu   Ключей: %zu",
-                                       session_->layout.words.GetSize(), session_->layout.pageCount,
-                                       session_->index.GetCount()));
+        SetStatusText(wxString::Format(L"Книг: %d   Слов в тексте: %d   Страниц: %zu   Ключей: %zu",
+                                       library_.GetCount(), book.GetLayout().words.GetSize(),
+                                       book.GetLayout().pageCount, book.GetIndex().GetCount()));
+    }
+
+    void LabFrame::SaveChanges() {
+        if (!dirty_)
+            return;
+        const auto options = ReadOptions();
+        if (selected_ < 0 && source_->IsEmpty()) {
+            draft_.SetOptions(options);
+            ShowBook(-1, false);
+            return;
+        }
+        Book book(selected_ < 0 ? "Введённый текст" : Current().GetTitle(), FromWx(source_->GetValue()), options);
+        if (selected_ < 0) {
+            selected_ = library_.AddBook(std::move(book));
+        } else {
+            // Таблица хранит адреса записей старого указателя.
+            words_->SetEntries({});
+            library_.GetBook(selected_) = std::move(book);
+        }
+        ShowBook(selected_, false);
     }
 
     void LabFrame::Build() {
         try {
-            ApplyText(FromWx(source_->GetValue()), false);
+            SaveChanges();
+        } catch (const std::exception& error) {
+            ShowError(error);
+        }
+    }
+
+    void LabFrame::SelectBook() {
+        const int requested = books_->GetSelection() - 1;
+        try {
+            SaveChanges();
+            ShowBook(requested);
+        } catch (const std::exception& error) {
+            books_->SetSelection(selected_ + 1);
+            ShowError(error);
+        }
+    }
+
+    void LabFrame::LoadClassics() {
+        try {
+            wxBusyCursor busy;
+            SaveChanges();
+            if (classics_ < 0)
+                classics_ = AddClassics(library_, ProjectPath("books"), ReadOptions());
+            ShowBook(classics_);
         } catch (const std::exception& error) {
             ShowError(error);
         }
     }
 
     void LabFrame::OpenText() {
-        wxFileDialog dialog(this, L"Открыть текст UTF-8", {}, {},
-                            L"Текстовые файлы (*.txt)|*.txt|Все файлы|*", wxFD_OPEN | wxFD_FILE_MUST_EXIST);
+        wxFileDialog dialog(this, L"Добавить книги в кодировке UTF-8", {}, {},
+                            L"Текстовые файлы (*.txt)|*.txt|Все файлы|*",
+                            wxFD_OPEN | wxFD_FILE_MUST_EXIST | wxFD_MULTIPLE);
         if (dialog.ShowModal() != wxID_OK)
             return;
         try {
-            ApplyText(ReadTextFile(FromWx(dialog.GetPath())), true);
+            SaveChanges();
+            wxArrayString paths;
+            dialog.GetPaths(paths);
+            DynamicArray<std::string> files;
+            for (const auto& path : paths)
+                files.Append(FromWx(path));
+            ShowBook(AddBooks(library_, files, ReadOptions()));
         } catch (const std::exception& error) {
             ShowError(error);
         }
@@ -394,7 +484,8 @@ namespace {
                 throw std::invalid_argument("Начальное значение превышает допустимый диапазон");
             const auto words = GenerateWords(Number(*count), Number(*vocabulary), Number(*minimum),
                                              Number(*maximum), static_cast<std::uint32_t>(value));
-            ApplyText(JoinWords(words, 12), true);
+            SaveChanges();
+            ShowBook(library_.AddBook(Book("Сгенерированный текст", JoinWords(words, 12), ReadOptions())));
         } catch (const std::exception& error) {
             ShowError(error);
         }
@@ -402,7 +493,7 @@ namespace {
 
     void LabFrame::ShowPage(PageNumber page) {
         page_ = page;
-        const auto& layout = session_->layout;
+        const auto& layout = Current().GetLayout();
         previous_->Enable(page > 1);
         next_->Enable(page < layout.pageCount);
         pageNumber_->Enable(page != 0);
@@ -415,7 +506,7 @@ namespace {
         }
         pageNumber_->ChangeValue(ToWx(std::to_string(page)));
         pageCaption_->SetLabel(wxString::Format(L"Страниц: %zu · лимит: %zu симв.", layout.pageCount,
-                                                PageCapacity(page, session_->options.pageSize)));
+                                                PageCapacity(page, Current().GetOptions().pageSize)));
         pageCaption_->SetToolTip(pageCaption_->GetLabel());
         const auto first = std::lower_bound(layout.lines.begin(), layout.lines.end(), page,
                                            [](const Line& line, PageNumber number) { return line.page < number; });
@@ -431,7 +522,7 @@ namespace {
     void LabFrame::GoToPage() {
         try {
             const auto page = Number(*pageNumber_);
-            if (page == 0 || page > session_->layout.pageCount)
+            if (page == 0 || page > Current().GetLayout().pageCount)
                 throw std::out_of_range("Такой страницы нет");
             ShowPage(page);
         } catch (const std::exception& error) {
@@ -445,9 +536,8 @@ namespace {
             const WordKey key(FromWx(query_->GetValue()));
             if (key.Text().empty())
                 throw std::invalid_argument("Введи слово");
-            if (dirty_)
-                ApplyText(FromWx(source_->GetValue()), false);
-            const auto* pages = session_->index.Find(key);
+            SaveChanges();
+            const auto* pages = Current().GetIndex().Find(key);
             const auto result = pages != nullptr ? key.Text() + " — страницы " + PagesText(*pages)
                                                  : "Слово «" + key.Text() + "» не найдено";
             searchResult_->SetLabel(ToWx(result));
@@ -458,16 +548,67 @@ namespace {
         }
     }
 
+    void LabFrame::FindInLibrary() {
+        try {
+            const WordKey key(FromWx(query_->GetValue()));
+            SaveChanges();
+            if (library_.GetCount() == 0)
+                throw std::invalid_argument("Добавь книги в библиотеку");
+            const auto results = library_.Find(key);
+            if (results.GetSize() == 0) {
+                const auto message = ToWx("Слово «" + key.Text() + "» не найдено в библиотеке");
+                searchResult_->SetLabel(message);
+                searchResult_->SetToolTip(message);
+                return;
+            }
+
+            wxDialog dialog(this, wxID_ANY, ToWx("Слово «" + key.Text() + "» в библиотеке"),
+                            wxDefaultPosition, wxDefaultSize, wxDEFAULT_DIALOG_STYLE | wxRESIZE_BORDER);
+            const int space = FromDIP(10);
+            auto* column = new wxBoxSizer(wxVERTICAL);
+            auto* titles = new wxListBox(&dialog, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                         0, nullptr, wxLB_SINGLE | wxLB_HSCROLL);
+            for (const auto& match : results)
+                titles->Append(ToWx(BookLabel(match.bookIndex, match.title)));
+            column->Add(titles, 2, wxEXPAND | wxALL, space);
+            column->Add(new wxStaticText(&dialog, wxID_ANY, L"Страницы выбранной книги"),
+                        0, wxLEFT | wxRIGHT, space);
+            auto* pages = new wxTextCtrl(&dialog, wxID_ANY, {}, wxDefaultPosition, wxDefaultSize,
+                                         wxTE_MULTILINE | wxTE_READONLY);
+            column->Add(pages, 1, wxEXPAND | wxALL, space);
+            auto* open = new wxButton(&dialog, wxID_OK, L"Открыть первое совпадение");
+            column->Add(open, 0, wxALIGN_RIGHT | wxRIGHT | wxBOTTOM, space);
+            dialog.SetSizer(column);
+            dialog.SetClientSize(FromDIP(wxSize(560, 390)));
+            const auto showPages = [&] {
+                const int row = titles->GetSelection();
+                if (row != wxNOT_FOUND)
+                    pages->ChangeValue(ToWx(PagesText(results[row].pages)));
+            };
+            titles->SetSelection(0);
+            showPages();
+            titles->Bind(wxEVT_LISTBOX, [&](wxCommandEvent&) { showPages(); });
+            titles->Bind(wxEVT_LISTBOX_DCLICK, [&](wxCommandEvent&) { dialog.EndModal(wxID_OK); });
+            if (dialog.ShowModal() == wxID_OK && titles->GetSelection() != wxNOT_FOUND) {
+                const auto& match = results[titles->GetSelection()];
+                ShowBook(match.bookIndex);
+                ShowPage(match.pages[0]);
+                Find();
+            }
+        } catch (const std::exception& error) {
+            ShowError(error);
+        }
+    }
+
     void LabFrame::Compare() {
         try {
-            if (dirty_)
-                ApplyText(FromWx(source_->GetValue()), false);
-            const auto session = session_;
-            StartMeasurement([session] {
+            SaveChanges();
+            // Фоновый замер должен пережить смену или перестроение книги.
+            StartMeasurement([layout = Current().GetLayout()] {
                 std::ostringstream output;
-                PrintComparison(output, CompareIndexes(session->layout));
+                PrintComparison(output, CompareIndexes(layout));
                 return output.str();
-            }, L"Сравниваем структуры…", session);
+            }, L"Сравниваем структуры…", true);
         } catch (const std::exception& error) {
             comparison_->ChangeValue(ToWx(error.what()));
         }
@@ -487,14 +628,15 @@ namespace {
     }
 
     void LabFrame::StartMeasurement(std::function<std::string()> job, const wxString& pending,
-                                    std::shared_ptr<const Session> session) {
+                                    bool comparingBook) {
         if (measurement_.valid())
             return;
         std::packaged_task<std::string()> work(std::move(job));
         auto result = work.get_future();
         std::thread(std::move(work)).detach();
         measurement_ = std::move(result);
-        measurementSession_ = std::move(session);
+        comparingBook_ = comparingBook;
+        comparisonOutdated_ = false;
         comparison_->ChangeValue(pending);
         compareButton_->Disable();
         benchmarkButton_->Disable();
@@ -507,10 +649,10 @@ namespace {
         measurementTimer_.Stop();
         compareButton_->Enable();
         benchmarkButton_->Enable();
-        const auto session = std::move(measurementSession_);
+        comparingBook_ = false;
         try {
             const auto result = measurement_.get();
-            comparison_->ChangeValue(session && session != session_
+            comparison_->ChangeValue(comparisonOutdated_
                 ? wxString(L"Текст изменился. Запусти сравнение ещё раз.") : ToWx(result));
         } catch (const std::exception& error) {
             comparison_->ChangeValue(ToWx(std::string("Ошибка: ") + error.what()));
@@ -535,7 +677,7 @@ namespace {
 class LabApp final : public wxApp {
 public:
     bool OnInit() override {
-        SetAppName(L"Алфавитный указатель");
+        SetAppName(L"Электронная библиотека");
         auto* frame = new LabFrame();
         frame->Show();
         return true;

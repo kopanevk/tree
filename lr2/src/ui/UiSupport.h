@@ -1,26 +1,16 @@
 #pragma once
 
-#include "../../lib/index/WordPageIndex.h"
+#include "../../lib/library/Library.h"
+#include <filesystem>
 #include <iosfwd>
 
 struct Comparison;
 
-struct Options {
-    std::size_t pageSize = 400;
-    std::size_t lineWidth = 60;
-    IndexKind kind = IndexKind::Tree;
-};
-
-struct Session {
-    std::string text;
-    Options options;
-    Layout layout;
-    WordPageIndex index;
-};
-
 const char* StructureName(IndexKind kind) noexcept;
-Session BuildSession(std::string text, Options options);
+Book ReadBook(const std::string& path, Options options);
+int AddBooks(Library& library, const DynamicArray<std::string>& paths, Options options);
+int AddClassics(Library& library, const std::filesystem::path& folder, Options options);
+std::string BookLabel(int index, const std::string& title);
 std::string_view Trim(std::string_view text);
 std::size_t ReadUnsigned(std::string_view text);
-std::string ReadTextFile(const std::string& path);
 void PrintComparison(std::ostream& output, const Comparison& result);

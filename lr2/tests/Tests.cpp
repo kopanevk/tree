@@ -28,6 +28,7 @@ int runTests(std::ostream& output) {
     try {
         test_TextLayout();
         test_WordPageIndex();
+        test_Library();
         test_Dictionary();
         test_HashTable();
     } catch (const std::exception& error) {

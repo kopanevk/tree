@@ -19,7 +19,7 @@ SHARED_HEADERS = $(wildcard ../lr1/lib/*.h ../lr1/lib/tree/*.h ../lr1/lib/tree/i
     ../lr1/lib/containers/*.h ../lr1/lib/containers/*.tpp ../lr1/lib/interfaces/*.h)
 HEADERS = $(HEADER_FILES) $(wildcard lib/*/*.tpp lib/*/impl/*.tpp) $(SHARED_HEADERS)
 LIB_SOURCES = src/text/Utf8.cpp src/text/TextLayout.cpp \
-	lib/index/WordPageIndex.cpp src/benchmark/Benchmark.cpp
+	lib/index/WordPageIndex.cpp lib/library/Book.cpp lib/library/Library.cpp src/benchmark/Benchmark.cpp
 TEST_CASES = $(filter-out tests/main.cpp,$(wildcard tests/*.cpp))
 UI_SUPPORT = src/ui/UiSupport.cpp
 APP_SOURCES = src/main.cpp src/ui/Ui.cpp $(UI_SUPPORT) $(LIB_SOURCES) $(TEST_CASES)

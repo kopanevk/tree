@@ -37,7 +37,7 @@ namespace {
     class Console {
     public:
         Console(std::istream& input, std::ostream& output, const std::filesystem::path& projectDir)
-            : input_(input), output_(output), projectDir_(projectDir), session_(BuildSession({}, {})) {
+            : input_(input), output_(output), projectDir_(projectDir) {
         }
 
         void Run();
@@ -46,7 +46,22 @@ namespace {
         std::istream& input_;
         std::ostream& output_;
         std::filesystem::path projectDir_;
-        Session session_;
+        Library library_;
+        int selected_ = -1;
+        int classics_ = -1;
+        Book draft_;
+
+        Book& Current() {
+            return selected_ < 0 ? draft_ : library_.GetBook(selected_);
+        }
+
+        const Book& Current() const {
+            return selected_ < 0 ? draft_ : library_.GetBook(selected_);
+        }
+
+        void LoadClassics();
+        void SelectBook();
+        void FindInLibrary();
 
         std::string ReadLine(const std::string& prompt);
         std::size_t ReadSize(const std::string& prompt, std::size_t fallback);
@@ -83,20 +98,25 @@ namespace {
     }
 
     void Console::PrintMenu() const {
-        output_ << "\nАлфавитный указатель\n"
-                   " 1  Ввести текст          2  Загрузить файл       3  Сгенерировать текст\n"
+        output_ << "\nЭлектронная библиотека · Алфавитный указатель\n"
+                   " 1  Ввести текст          2  Добавить файл        3  Сгенерировать текст\n"
                    " 4  Размеры разметки      5  Выбрать структуру    6  Показать исходный текст\n"
-                   " 7  Показать страницы     8  Показать указатель   9  Найти слово\n"
+                   " 7  Показать страницы     8  Показать указатель   9  Найти в книге\n"
                    "10  Сравнить структуры   11  Запустить тесты     12  Быстрые замеры\n"
                    "13  Полные замеры        14  Показать меню\n"
                    "15  Проверить «Ночной читатель»     16  Проверить «Остановка по требованию»\n"
+                   "17  Список и выбор книги            18  Найти во всей библиотеке\n"
+                   "19  Загрузить подборку из 100 произведений\n"
                    " 0  Выход\n\n";
     }
 
     void Console::PrintState() const {
-        output_ << StructureName(session_.options.kind) << ". Слов в тексте: "
-                << session_.layout.words.GetSize() << ", страниц: " << session_.layout.pageCount
-                << ", слов в указателе: " << session_.index.GetCount() << '\n';
+        const Book& book = Current();
+        if (selected_ >= 0)
+            output_ << "Открыта книга " << BookLabel(selected_, book.GetTitle()) << '\n';
+        output_ << StructureName(book.GetOptions().kind) << ". Слов в тексте: "
+                << book.GetLayout().words.GetSize() << ", страниц: " << book.GetLayout().pageCount
+                << ", слов в указателе: " << book.GetIndex().GetCount() << '\n';
     }
 
     void Console::EnterText() {
@@ -106,24 +126,24 @@ namespace {
             text += line;
             text += '\n';
         }
-        session_ = BuildSession(std::move(text), session_.options);
+        selected_ = library_.AddBook(Book("Введённый текст", std::move(text), Current().GetOptions()));
     }
 
     void Console::LoadText() {
         const std::string path = ReadLine("Путь к файлу UTF-8> ");
-        session_ = BuildSession(ReadTextFile(path), session_.options);
+        selected_ = library_.AddBook(ReadBook(path, Current().GetOptions()));
     }
 
     void Console::CheckStory(const Story& example) {
         const auto path = projectDir_ / example.file;
-        const Options options{example.pageSize, example.lineWidth, session_.options.kind};
-        auto story = BuildSession(ReadTextFile(path.string()), options);
-        const auto otherKind = story.options.kind == IndexKind::Tree ? IndexKind::Hash : IndexKind::Tree;
+        const Options options{example.pageSize, example.lineWidth, Current().GetOptions().kind};
+        auto story = ReadBook(path.string(), options);
+        const auto otherKind = story.GetOptions().kind == IndexKind::Tree ? IndexKind::Hash : IndexKind::Tree;
         WordPageIndex other(otherKind);
-        other.Build(story.layout);
+        other.Build(story.GetLayout());
 
-        const auto& tree = story.options.kind == IndexKind::Tree ? story.index : other;
-        const auto& hash = story.options.kind == IndexKind::Hash ? story.index : other;
+        const auto& tree = story.GetOptions().kind == IndexKind::Tree ? story.GetIndex() : other;
+        const auto& hash = story.GetOptions().kind == IndexKind::Hash ? story.GetIndex() : other;
         const bool same = SameEntries(tree.GetSortedEntries(), hash.GetSortedEntries());
         output_ << '\n' << example.file << " — размер страницы " << options.pageSize
                 << ", ширина строки " << options.lineWidth << '\n'
@@ -145,7 +165,7 @@ namespace {
         }
         if (!passed)
             throw std::runtime_error("Проверка рассказа не пройдена. Текущий текст сохранён.");
-        session_ = std::move(story);
+        selected_ = library_.AddBook(std::move(story));
         output_ << "Проверка пройдена. Рассказ открыт. Пункт 7 — страницы, 9 — поиск.\n";
     }
 
@@ -160,42 +180,41 @@ namespace {
 
         const auto words = GenerateWords(count, vocabulary, minLength, maxLength,
                                          static_cast<std::uint32_t>(seed));
-        session_ = BuildSession(JoinWords(words, 12), session_.options);
+        selected_ = library_.AddBook(Book("Сгенерированный текст", JoinWords(words, 12), Current().GetOptions()));
     }
 
     void Console::SetPageSize() {
-        Options options = session_.options;
+        Book& book = Current();
+        Options options = book.GetOptions();
         options.pageSize = ReadSize("Размер страницы в символах", options.pageSize);
         options.lineWidth = ReadSize("Ширина строки в символах", options.lineWidth);
-        session_ = BuildSession(session_.text, options);
+        book.SetOptions(options);
     }
 
     void Console::SelectStructure() {
+        Book& book = Current();
         const auto choice = ReadUnsigned(Trim(ReadLine("1 — AVL-дерево, 2 — хеш-таблица> ")));
         if (choice != 1 && choice != 2)
             throw std::invalid_argument("Выберите 1 или 2");
-        const auto kind = choice == 1 ? IndexKind::Tree : IndexKind::Hash;
-        if (kind == session_.options.kind)
-            return;
-
-        WordPageIndex replacement(kind);
-        replacement.Build(session_.layout);
-        session_.index = std::move(replacement);
-        session_.options.kind = kind;
+        Options options = book.GetOptions();
+        options.kind = choice == 1 ? IndexKind::Tree : IndexKind::Hash;
+        book.SetOptions(options);
     }
 
     void Console::PrintText() const {
-        if (session_.text.empty()) {
+        const Book& book = Current();
+        if (book.GetText().empty()) {
             output_ << "(пустой текст)\n";
             return;
         }
-        output_ << session_.text;
-        if (session_.text.back() != '\n')
+        output_ << book.GetText();
+        if (book.GetText().back() != '\n')
             output_ << '\n';
     }
 
     void Console::PrintPages() {
-        const auto& layout = session_.layout;
+        const Book& book = Current();
+        const auto& layout = book.GetLayout();
         if (layout.pageCount == 0) {
             output_ << "(страниц нет)\n";
             return;
@@ -212,14 +231,14 @@ namespace {
             if (line.page != previous) {
                 previous = line.page;
                 output_ << "Страница " << line.page << " (лимит "
-                        << PageCapacity(line.page, session_.options.pageSize) << " симв.)\n";
+                        << PageCapacity(line.page, book.GetOptions().pageSize) << " симв.)\n";
             }
             output_ << line.text << '\n';
         }
     }
 
     void Console::PrintIndex() const {
-        const auto entries = session_.index.GetSortedEntries();
+        const auto entries = Current().GetIndex().GetSortedEntries();
         if (entries.GetSize() == 0)
             output_ << "(указатель пуст)\n";
         for (const auto* entry : entries)
@@ -231,14 +250,56 @@ namespace {
         if (key.Text().empty())
             throw std::invalid_argument("Введите слово");
 
-        if (const Pages* pages = session_.index.Find(key))
+        if (const Pages* pages = Current().GetIndex().Find(key))
             output_ << key.Text() << " — страницы " << PagesText(*pages) << '\n';
         else
             output_ << "Слово «" << key.Text() << "» не найдено\n";
     }
 
+    void Console::LoadClassics() {
+        if (classics_ < 0) {
+            output_ << "Строим указатели…\n" << std::flush;
+            classics_ = AddClassics(library_, projectDir_ / "books", Current().GetOptions());
+            output_ << "Добавлено книг: " << library_.GetCount() - classics_ << '\n';
+        } else {
+            output_ << "Подборка уже загружена.\n";
+        }
+        selected_ = classics_;
+    }
+
+    void Console::SelectBook() {
+        if (library_.GetCount() == 0) {
+            output_ << "Библиотека пуста. Добавьте книгу в пункте 2.\n";
+            return;
+        }
+        for (int i = 0; i < library_.GetCount(); ++i) {
+            const Book& book = library_.GetBook(i);
+            output_ << BookLabel(i, book.GetTitle()) << " — страниц: " << book.GetLayout().pageCount
+                    << ", " << StructureName(book.GetOptions().kind) << (i == selected_ ? " (открыта)" : "") << '\n';
+        }
+        const auto number = ReadSize("Номер книги, 0 — оставить текущую", 0);
+        if (number > static_cast<std::size_t>(library_.GetCount()))
+            throw std::out_of_range("Такой книги нет");
+        if (number != 0)
+            selected_ = static_cast<int>(number) - 1;
+    }
+
+    void Console::FindInLibrary() {
+        if (library_.GetCount() == 0) {
+            output_ << "Библиотека пуста. Добавьте книгу в пункте 2.\n";
+            return;
+        }
+        const WordKey key(ReadLine("Слово> "));
+        const auto results = library_.Find(key);
+        if (results.GetSize() == 0)
+            output_ << "Слово «" << key.Text() << "» не найдено в библиотеке\n";
+        for (const auto& result : results)
+            output_ << BookLabel(result.bookIndex, result.title) << " — страницы "
+                    << PagesText(result.pages) << '\n';
+    }
+
     void Console::Compare() const {
-        PrintComparison(output_, CompareIndexes(session_.layout));
+        PrintComparison(output_, CompareIndexes(Current().GetLayout()));
     }
 
     void Console::Execute(std::size_t command) {
@@ -258,7 +319,10 @@ namespace {
             case 13: RunBenchmark(false, "results/results.csv", output_); break;
             case 15: CheckStory(nightReader); break;
             case 16: CheckStory(busRoute); break;
-            default: throw std::invalid_argument("Выберите пункт от 0 до 16");
+            case 17: SelectBook(); break;
+            case 18: FindInLibrary(); break;
+            case 19: LoadClassics(); break;
+            default: throw std::invalid_argument("Выберите пункт от 0 до 19");
         }
     }
 

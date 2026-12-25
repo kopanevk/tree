@@ -1,5 +1,6 @@
 #include "UiSupport.h"
 #include "../benchmark/Benchmark.h"
+#include <algorithm>
 #include <charconv>
 #include <filesystem>
 #include <fstream>
@@ -11,11 +12,8 @@ const char* StructureName(IndexKind kind) noexcept {
     return kind == IndexKind::Tree ? "AVL-дерево" : "Хеш-таблица";
 }
 
-Session BuildSession(std::string text, Options options) {
-    Layout layout = MakeLayout(text, options.pageSize, options.lineWidth);
-    WordPageIndex index(options.kind);
-    index.Build(layout);
-    return {std::move(text), options, std::move(layout), std::move(index)};
+std::string BookLabel(int index, const std::string& title) {
+    return std::to_string(index + 1) + ". " + title;
 }
 
 std::string_view Trim(std::string_view text) {
@@ -37,7 +35,7 @@ std::size_t ReadUnsigned(std::string_view text) {
     return value;
 }
 
-std::string ReadTextFile(const std::string& path) {
+Book ReadBook(const std::string& path, Options options) {
     std::error_code error;
     const auto status = std::filesystem::status(path, error);
     if (error || !std::filesystem::exists(status))
@@ -56,7 +54,33 @@ std::string ReadTextFile(const std::string& path) {
     }
     if (file.bad() || !file.eof())
         throw std::runtime_error("Не удалось прочитать «" + path + "»");
-    return text;
+    return Book(std::filesystem::path(path).filename().string(), std::move(text), options);
+}
+
+int AddBooks(Library& library, const DynamicArray<std::string>& paths, Options options) {
+    if (paths.GetSize() == 0)
+        throw std::invalid_argument("Нет файлов для загрузки");
+    // При ошибке чтения одной из книг библиотека останется прежней.
+    DynamicArray<Book> books;
+    for (const auto& path : paths)
+        books.Append(ReadBook(path, options));
+
+    const int first = library.GetCount();
+    for (auto& book : books)
+        library.AddBook(std::move(book));
+    return first;
+}
+
+int AddClassics(Library& library, const std::filesystem::path& folder, Options options) {
+    DynamicArray<std::string> files;
+    for (const auto& file : std::filesystem::directory_iterator(folder)) {
+        if (file.is_regular_file() && file.path().extension() == ".txt")
+            files.Append(file.path().string());
+    }
+    if (files.GetSize() == 0)
+        throw std::runtime_error("В папке подборки нет книг");
+    std::sort(files.begin(), files.end());
+    return AddBooks(library, files, options);
 }
 
 void PrintComparison(std::ostream& output, const Comparison& result) {

@@ -19,6 +19,39 @@ def run_app(*arguments, commands=""):
 
 
 class ConsoleTests(unittest.TestCase):
+    def test_library_selection_and_search(self):
+        with tempfile.TemporaryDirectory() as folder:
+            first = Path(folder) / "Первая.txt"
+            last = Path(folder) / "Вторая.txt"
+            first.write_text("Кот кит кот кот дом кит", encoding="utf-8")
+            last.write_text("Кот спит", encoding="utf-8")
+            result = run_app(commands=f"17\n18\n4\n16\n7\n2\n{first}\n2\n{last}\n5\n2\n"
+                                      "18\n«КОТ!»\n17\n3\n9\nкит\n17\n1\n9\nкит\n18\nлиса\n0\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count("Библиотека пуста."), 2)
+        self.assertIn("1. Первая.txt — страницы 1, 2", result.stdout)
+        self.assertIn("2. Вторая.txt — страницы 1\n", result.stdout)
+        self.assertIn("1. Первая.txt — страниц: 2, AVL-дерево", result.stdout)
+        self.assertIn("2. Вторая.txt — страниц: 1, Хеш-таблица (открыта)", result.stdout)
+        self.assertIn("Ошибка: Такой книги нет", result.stdout)
+        self.assertIn("Слово «кит» не найдено", result.stdout)
+        self.assertIn("кит — страницы 1, 2", result.stdout)
+        self.assertIn("Слово «лиса» не найдено в библиотеке", result.stdout)
+
+    def test_classics_on_both_structures(self):
+        answers = []
+        for kind in (1, 2):
+            result = run_app(commands=f"5\n{kind}\n19\n19\n18\nПечорин\n18\nОнегин\n17\n100\n0\n")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Ошибка:", result.stdout)
+            self.assertIn("Добавлено книг: 100\n", result.stdout)
+            self.assertIn("Подборка уже загружена", result.stdout)
+            self.assertIn("Герой нашего времени.txt — страницы", result.stdout)
+            self.assertIn("Евгений Онегин.txt — страницы", result.stdout)
+            self.assertIn("Открыта книга 100.", result.stdout)
+            answers.append([line for line in result.stdout.splitlines() if ".txt — страницы " in line])
+        self.assertEqual(answers[0], answers[1])
+
     def test_route_word_crosses_into_short_twentieth_page(self):
         result = run_app(commands="16\n7\n19\n7\n20\n9\nплатформе\n0\n")
         self.assertEqual(result.returncode, 0, result.stderr)

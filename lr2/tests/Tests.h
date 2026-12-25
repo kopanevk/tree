@@ -28,6 +28,7 @@ bool throwsExactly(Action action) {
 
 void test_TextLayout();
 void test_WordPageIndex();
+void test_Library();
 void test_Dictionary();
 void test_HashTable();
 

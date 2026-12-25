@@ -1,7 +1,7 @@
 # Лабораторные работы по структурам данных
 
 - [ЛР1](lr1/README.md) — AVL-дерево, множество и динамический массив.
-- [ЛР2](lr2/README.md) — алфавитный указатель на базе двух словарей. [Dictionary](lr2/lib/dictionaries/Dictionary.h) использует [AVLTree из ЛР1](lr1/lib/tree/AVLTree.h), а [HashTable](lr2/lib/dictionaries/HashTable.h) хранит записи в хеш-таблице с цепочками.
+- [ЛР2](lr2/README.md) — электронная библиотека с поиском по 100 произведениям и алфавитным указателем каждой книги. [Dictionary](lr2/lib/dictionaries/Dictionary.h) использует [AVLTree из ЛР1](lr1/lib/tree/AVLTree.h), а [HashTable](lr2/lib/dictionaries/HashTable.h) хранит записи в хеш-таблице с цепочками.
 
 Для сборки нужен компилятор с поддержкой C++20 и GNU Make. Для тестов консоли ЛР2 нужен Python 3, для графического интерфейса — wxWidgets с `wx-config`.
 
